@@ -10,6 +10,7 @@ from appliance.component_installer import (
     build_component_installer,
     verify_computer_session_bundle,
 )
+from appliance.computer_session import native as native_shell_mod
 from appliance.computer_session import session as computer_session_mod
 from appliance.engines import ENGINES, engines_root, platform_key
 from appliance.profile import OSProfileService
@@ -27,6 +28,8 @@ def test_backported_engines_catalog_and_root(tmp_path: Path, monkeypatch) -> Non
 
 def test_computer_session_module_and_assets_present() -> None:
     assert hasattr(computer_session_mod, "WorkSession")
+    computer = native_shell_mod.Computer()
+    assert computer.status() == {"running": False, "pid": None}
     verify_computer_session_bundle()
 
 
