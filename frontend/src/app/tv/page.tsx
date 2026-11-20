@@ -25,6 +25,8 @@ import {
 import { useAuth } from "@/providers/AuthProvider";
 import { listNASFiles } from "@/core/storage/api";
 import { chooseShellMode } from "@/core/router/shell-mode";
+import { useOSProfile, type OSComponentId } from "@/core/appliance/profile";
+import { TVComponentInstallDialog } from "./component-install-dialog";
 import { photoOriginalUrl, photoThumbnailUrl } from "@/appliance/photos";
 import { readDesktopWallpaperUrl } from "@/appliance/use-desktop-appearance";
 import { useAgentDesktopHealth } from "@/appliance/agent-health";
@@ -108,8 +110,15 @@ function TVWorkspace({ actor }: { actor: string }) {
   const [resumeMessage, setResumeMessage] = useState("");
   const [returnToDesktop, setReturnToDesktop] = useState(false);
   const [computer, setComputer] = useState(false);
+  const osProfile = useOSProfile();
+  const [pendingComponent, setPendingComponent] =
+    useState<OSComponentId | null>(null);
   const homeCovered =
-    agent || controls || Boolean(media || photoSelection) || computer;
+    agent ||
+    controls ||
+    Boolean(media || photoSelection) ||
+    computer ||
+    Boolean(pendingComponent);
   useTVCompanion(root, section === "home" && !homeCovered);
   const [settingsSection, setSettingsSection] =
     useState<TVSettingsSection>("general");
@@ -363,9 +372,23 @@ function TVWorkspace({ actor }: { actor: string }) {
     setControls(false);
     setAgent(true);
   };
+  const openDesktopMode = () => {
+    if (!osProfile.isInstalled("desktop-env")) {
+      setPendingComponent("desktop-env");
+      return;
+    }
+    navigate(chooseShellMode("desktop"));
+  };
+  const openComputerSession = () => {
+    if (!osProfile.isInstalled("computer-session")) {
+      setPendingComponent("computer-session");
+      return;
+    }
+    setComputer(true);
+  };
   const openHomeApp = (app: TVHomeAction) => {
     if (app === "echo") openAgent();
-    else if (app === "computer") setComputer(true);
+    else if (app === "computer") openComputerSession();
     else if (app === "knowledge") openAgent("请在我的知识库中查找：");
     else if (app === "settings") openSettings();
     else {
@@ -521,7 +544,7 @@ function TVWorkspace({ actor }: { actor: string }) {
               data-tv-focus
               className="tv-switch-mode"
               title="办公模式"
-              onClick={() => navigate(chooseShellMode("desktop"))}
+              onClick={openDesktopMode}
             >
               <Monitor />
               <span className="tv-mode-label">办公模式</span>
@@ -738,6 +761,22 @@ function TVWorkspace({ actor }: { actor: string }) {
           <span className="tv-preview-label">娱乐模式预览</span>
         </footer>
       </div>
+      {pendingComponent && osProfile.findComponent(pendingComponent) && (
+        <TVComponentInstallDialog
+          component={osProfile.findComponent(pendingComponent)!}
+          onClose={() => setPendingComponent(null)}
+          onInstall={async () => {
+            const target = pendingComponent;
+            await osProfile.install(target);
+            setPendingComponent(null);
+            if (target === "desktop-env") {
+              navigate(chooseShellMode("desktop"));
+            } else if (target === "computer-session") {
+              setComputer(true);
+            }
+          }}
+        />
+      )}
       {computer && (
         <TVComputer
           covered={agent || controls || Boolean(media || photoSelection)}

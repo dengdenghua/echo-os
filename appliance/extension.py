@@ -78,6 +78,7 @@ def register_app(app: Any, context: Any) -> None:
     from appliance.diagnostics import ApplianceDiagnosticService, create_diagnostics_router
     from appliance.hub import HubCatalog, HubService, create_hub_router
     from appliance.hub.operations import HubOperationService, HubOperationStore
+    from appliance.profile import OSProfileService, create_profile_router
     from appliance.security import ApplianceAuthenticator
     from appliance.state_lock import StateDirectoryLock
     from appliance.state_schema import ensure_state_schema
@@ -591,23 +592,34 @@ def register_app(app: Any, context: Any) -> None:
         )
     )
 
-    # Echo Storage 同机协同启动:autostart 启用时后台拉起 sibling 项目,
-    # 失败只记录日志,不阻塞其余功能。
-    try:
-        from appliance.storage_spawner import start_storage_service
+    os_profile = OSProfileService(data_dir)
+    app.state.echo_os_profile = os_profile
+    app.include_router(
+        create_profile_router(
+            os_profile,
+            authenticator=authenticator,
+            audit=audit,
+        )
+    )
 
-        result = start_storage_service()
-        if result["error"]:
-            _alog.warning(
-                "Echo Storage autostart status: started=%s already_running=%s error=%s",
-                result["started"],
-                result["already_running"],
-                result["error"],
-            )
-        elif result["started"]:
-            _alog.info("Echo Storage autostarted at %s", result["url"])
-    except Exception as exc:  # pragma: no cover - defensive
-        _alog.warning("Echo Storage autostart failed: %s", exc)
+    # Echo Storage 同机协同启动:autostart 启用时后台拉起 sibling 项目,
+    # 失败只记录日志,不阻塞其余功能。tv-lite 出厂模式下仅在安装知识库包后启动。
+    if os_profile.profile != "tv-lite" or os_profile.is_installed("knowledge-pack"):
+        try:
+            from appliance.storage_spawner import start_storage_service
+
+            result = start_storage_service()
+            if result["error"]:
+                _alog.warning(
+                    "Echo Storage autostart status: started=%s already_running=%s error=%s",
+                    result["started"],
+                    result["already_running"],
+                    result["error"],
+                )
+            elif result["started"]:
+                _alog.info("Echo Storage autostarted at %s", result["url"])
+        except Exception as exc:  # pragma: no cover - defensive
+            _alog.warning("Echo Storage autostart failed: %s", exc)
 
     # Agent can mount local auth before this extension with an immutable
     # boot-time config. Exact-prefix dispatch keeps the official router but

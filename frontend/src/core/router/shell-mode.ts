@@ -2,11 +2,16 @@
 export type ShellMode = "desktop" | "tv";
 const preferenceKey = "echo:device-shell-mode";
 
-export function preferredShellRoute(): "/desktop" | "/tv" {
+export function preferredShellRoute(
+  defaultMode: ShellMode = "desktop",
+): "/desktop" | "/tv" {
   try {
-    return localStorage.getItem(preferenceKey) === "tv" ? "/tv" : "/desktop";
+    const saved = localStorage.getItem(preferenceKey);
+    if (saved === "tv") return "/tv";
+    if (saved === "desktop") return "/desktop";
+    return defaultMode === "tv" ? "/tv" : "/desktop";
   } catch {
-    return "/desktop";
+    return defaultMode === "tv" ? "/tv" : "/desktop";
   }
 }
 

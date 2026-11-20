@@ -14,6 +14,8 @@ import {
 import { useI18n } from "@/core/i18n/hooks";
 import { createWorkspaceRoute } from "@/app/workspace/workspace-routes";
 import { preserveWorkbenchPresentation } from "@/core/router/desktop-workspace-route";
+import { preferredShellRoute } from "@/core/router/shell-mode";
+import { readCachedDefaultShellMode } from "@/core/appliance/profile";
 
 const AboutPage = lazy(() => import("./app/about/page"));
 const TermsPage = lazy(() => import("./app/terms/page"));
@@ -90,7 +92,15 @@ export function AppRouter() {
         <ElectronTitleBar />
         <Suspense fallback={<PageLoading />}>
           <RetainedShellRoutes key={sessionIdentity}>
-            <Route path="/" element={<Navigate to="/desktop" replace />} />
+            <Route
+              path="/"
+              element={
+                <Navigate
+                  to={preferredShellRoute(readCachedDefaultShellMode())}
+                  replace
+                />
+              }
+            />
             <Route path="/login" element={<LegacyAccountRouteRedirect />} />
             <Route path="/register" element={<LegacyAccountRouteRedirect />} />
             <Route path="/about" element={<AboutPage />} />
