@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { renderWithProviders } from "@/test/harness";
 import { TVAgentPanel } from "./agent-panel";
@@ -53,7 +53,7 @@ it("blocks an unconfigured model, then admits a task after readiness recovers", 
   expect(screen.getByRole("button", { name: "发送任务" })).toBeDisabled();
   expect(api.start).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "重新检查" }));
-  await vi.waitFor(() =>
+  await waitFor(() =>
     expect(screen.getByRole("button", { name: "发送任务" })).toBeEnabled(),
   );
   fireEvent.click(screen.getByRole("button", { name: "发送任务" }));
@@ -93,18 +93,17 @@ it("starts the explicitly selected CodeBuddy engine", async () => {
   renderWithProviders(<TVAgentPanel initialPrompt="你好" onClose={() => {}} />);
   await screen.findByRole("button", { name: "CodeBuddy" });
   fireEvent.click(screen.getByRole("button", { name: "CodeBuddy" }));
-  await vi.waitFor(() =>
+  await waitFor(() =>
     expect(screen.getByRole("button", { name: "发送任务" })).toBeEnabled(),
   );
   fireEvent.click(screen.getByRole("button", { name: "发送任务" }));
-  await vi.waitFor(() =>
-    expect(api.start).toHaveBeenCalledWith(
-      "你好",
-      undefined,
-      false,
-      "codebuddy",
-      undefined,
-    ),
+  expect(await screen.findByText("电视对话 buddy-task")).toBeInTheDocument();
+  expect(api.start).toHaveBeenCalledWith(
+    "你好",
+    undefined,
+    false,
+    "codebuddy",
+    undefined,
   );
 });
 
@@ -117,17 +116,16 @@ it("offers the official models and submits the selected CodeBuddy model", async 
     name: "CodeBuddy 模型",
   });
   fireEvent.change(models, { target: { value: "hy4std" } });
-  await vi.waitFor(() =>
+  await waitFor(() =>
     expect(screen.getByRole("button", { name: "发送任务" })).toBeEnabled(),
   );
   fireEvent.click(screen.getByRole("button", { name: "发送任务" }));
-  await vi.waitFor(() =>
-    expect(api.start).toHaveBeenCalledWith(
-      "你好",
-      undefined,
-      false,
-      "codebuddy",
-      "codebuddy/hy4std",
-    ),
+  expect(await screen.findByText("电视对话 buddy-model")).toBeInTheDocument();
+  expect(api.start).toHaveBeenCalledWith(
+    "你好",
+    undefined,
+    false,
+    "codebuddy",
+    "codebuddy/hy4std",
   );
 });

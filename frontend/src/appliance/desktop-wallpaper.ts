@@ -33,10 +33,10 @@ export type DesktopWallpaperVariant =
 
 const CUSTOM_WALLPAPERS: Partial<Record<DesktopWallpaperVariant, string>> = {
   lakeshore: "/echo/wallpaper-lakeshore.webp",
-  daylight: "/echo/wallpaper-daylight.png",
-  "ocean-glass": "/echo/wallpaper-ocean-glass.png",
-  "violet-ribbon": "/echo/wallpaper-violet-ribbon.png",
-  "amber-dusk": "/echo/wallpaper-amber-dusk.png",
+  daylight: "/echo/wallpaper-daylight.webp",
+  "ocean-glass": "/echo/wallpaper-ocean-glass.webp",
+  "violet-ribbon": "/echo/wallpaper-violet-ribbon.webp",
+  "amber-dusk": "/echo/wallpaper-amber-dusk.webp",
 };
 
 const WALLPAPER_STEMS: Partial<

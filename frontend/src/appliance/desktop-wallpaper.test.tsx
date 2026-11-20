@@ -41,16 +41,16 @@ describe("desktop wallpaper choices", () => {
   it("uses the original generated image for both desktop tones", () => {
     for (const tone of ["graphite", "snow"] as const) {
       expect(desktopWallpaperSources(tone, "daylight").url).toBe(
-        "/echo/wallpaper-daylight.png",
+        "/echo/wallpaper-daylight.webp",
       );
       expect(desktopWallpaperSources(tone, "ocean-glass").url).toBe(
-        "/echo/wallpaper-ocean-glass.png",
+        "/echo/wallpaper-ocean-glass.webp",
       );
       expect(desktopWallpaperSources(tone, "violet-ribbon").url).toBe(
-        "/echo/wallpaper-violet-ribbon.png",
+        "/echo/wallpaper-violet-ribbon.webp",
       );
       expect(desktopWallpaperSources(tone, "amber-dusk").url).toBe(
-        "/echo/wallpaper-amber-dusk.png",
+        "/echo/wallpaper-amber-dusk.webp",
       );
     }
   });

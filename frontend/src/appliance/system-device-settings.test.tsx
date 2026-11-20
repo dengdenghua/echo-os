@@ -124,10 +124,10 @@ describe("SystemDeviceSettings", () => {
       "/echo/wallpaper-aurora-2560.webp",
       "/echo/wallpaper-sunset-2560.webp",
       "/echo/wallpaper-midnight-2560.webp",
-      "/echo/wallpaper-daylight.png",
-      "/echo/wallpaper-ocean-glass.png",
-      "/echo/wallpaper-violet-ribbon.png",
-      "/echo/wallpaper-amber-dusk.png",
+      "/echo/wallpaper-daylight.webp",
+      "/echo/wallpaper-ocean-glass.webp",
+      "/echo/wallpaper-violet-ribbon.webp",
+      "/echo/wallpaper-amber-dusk.webp",
     ]);
   });
 
