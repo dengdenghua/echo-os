@@ -842,7 +842,12 @@ export function IntentDesktopSurface({
           <button
             type="button"
             onClick={toggleMode}
-            className="group order-last mt-5 inline-flex items-center gap-2 rounded-full border border-transparent bg-transparent px-3 py-1 text-xs font-medium text-muted-foreground transition-all duration-200 hover:scale-[1.02] hover:bg-card/20 active:scale-[0.98]"
+            className={cn(
+              "group order-last mt-5 inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium backdrop-blur-xl transition-all duration-200 hover:-translate-y-px hover:scale-[1.02] active:scale-[0.98]",
+              theme === "theme-white"
+                ? "border-white/65 bg-white/55 text-foreground/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_8px_22px_-8px_rgba(12,24,42,0.18)] hover:bg-white/70"
+                : "border-white/15 bg-black/35 text-foreground/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_10px_24px_-8px_rgba(0,0,0,0.45)] hover:bg-black/48",
+            )}
             title="点击在【极简意图态】与【多窗口工作台】间切换 (快捷键: Alt+D / Space)"
             aria-label="双态形态切换"
           >
@@ -861,13 +866,27 @@ export function IntentDesktopSurface({
                   : "收起到纯净态"}
               </span>
             </span>
-            <kbd className="rounded border border-black/10 bg-black/5 px-1.5 py-0.5 text-[9px] font-mono text-muted-foreground">
+            <kbd
+              className={cn(
+                "rounded-md border px-1.5 py-0.5 text-[10px] font-mono",
+                theme === "theme-white"
+                  ? "border-black/10 bg-black/6 text-foreground/70"
+                  : "border-white/15 bg-white/10 text-foreground/75",
+              )}
+            >
               Alt+D
             </kbd>
           </button>
 
           {mode === "pure" && (
-            <h1 className="text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
+            <h1
+              className={cn(
+                "text-2xl font-semibold tracking-tight text-foreground sm:text-[32px]",
+                theme === "theme-white"
+                  ? "drop-shadow-[0_2px_14px_rgba(255,255,255,0.72)]"
+                  : "drop-shadow-[0_4px_20px_rgba(0,0,0,0.55)]",
+              )}
+            >
               今天想完成什么？
             </h1>
           )}
@@ -876,11 +895,11 @@ export function IntentDesktopSurface({
           <div
             data-intent-composer
             className={cn(
-              "mt-6 w-full rounded-2xl border p-3.5 backdrop-blur-2xl transition-all duration-300 focus-within:ring-2 focus-within:ring-core/30",
+              "mt-6 w-full rounded-[22px] border p-4 backdrop-blur-2xl transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] focus-within:-translate-y-0.5 focus-within:ring-2 focus-within:ring-core/30",
               mode === "workspace" && "mt-0",
               theme === "theme-white"
-                ? "border-black/10 bg-card/85 text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8),0_20px_45px_-12px_rgba(0,0,0,0.12)] focus-within:border-core/30"
-                : "border-border bg-card/90 text-foreground shadow-[0_20px_50px_-10px_rgba(0,0,0,0.5)] focus-within:border-core/30",
+                ? "border-white/75 bg-white/74 text-foreground shadow-[inset_0_1px_1px_rgba(255,255,255,0.95),inset_0_-1px_0_rgba(15,23,42,0.06),0_24px_54px_-16px_rgba(12,28,52,0.22)] focus-within:border-white focus-within:bg-white/84"
+                : "border-white/16 bg-card/78 text-foreground shadow-[inset_0_1px_1px_rgba(255,255,255,0.18),0_26px_60px_-14px_rgba(0,0,0,0.62)] focus-within:border-white/28 focus-within:bg-card/88",
             )}
           >
             <div className="flex items-center gap-3">
@@ -933,8 +952,12 @@ export function IntentDesktopSurface({
               <div className="mt-1 flex justify-end">
                 <PermissionIndicator
                   compact
-                  mode={normalizePermissionMode(settings.context.permission_mode)}
-                  onModeChange={(permission_mode) => setSettings("context", { permission_mode })}
+                  mode={normalizePermissionMode(
+                    settings.context.permission_mode,
+                  )}
+                  onModeChange={(permission_mode) =>
+                    setSettings("context", { permission_mode })
+                  }
                 />
               </div>
             )}

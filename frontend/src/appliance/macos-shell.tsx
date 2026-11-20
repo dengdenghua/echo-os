@@ -36,6 +36,7 @@ import {
   SlidersHorizontalIcon,
   RefreshCwIcon,
   SunIcon,
+  TvIcon,
   Volume2Icon,
   WifiIcon,
   XIcon,
@@ -770,7 +771,9 @@ export function MacMenuBar({
                 { label: "关于本机", onSelect: () => select(onOpenAbout) },
                 { divider: true },
                 { label: "系统设置…", onSelect: () => select(onOpenSettings) },
-                ...(onOpenTV ? [{ label: "大屏模式", onSelect: () => select(onOpenTV) }] : []),
+                ...(onOpenTV
+                  ? [{ label: "大屏模式", onSelect: () => select(onOpenTV) }]
+                  : []),
                 {
                   label: "应用中心…",
                   disabled: !appStoreAvailable,
@@ -855,6 +858,17 @@ export function MacMenuBar({
       )}
 
       <div className="mac-menu-right">
+        {onOpenTV && (
+          <button
+            type="button"
+            onClick={onOpenTV}
+            title="切换到娱乐大屏模式"
+            className="inline-flex h-[20px] items-center gap-1 rounded-full border border-current/15 bg-current/8 px-2 text-[11px] font-medium tracking-tight transition-all duration-200 hover:border-current/25 hover:bg-current/15 active:scale-95"
+          >
+            <TvIcon className="size-3 shrink-0 opacity-85" aria-hidden />
+            <span className="max-md:sr-only">娱乐模式</span>
+          </button>
+        )}
         {modelStatus}
         {onToggleLiquidGlass && (
           <button
