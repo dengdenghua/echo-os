@@ -74,6 +74,7 @@ def register_app(app: Any, context: Any) -> None:
     from appliance.audit import ApplianceAudit, create_audit_router
     from appliance.auth import ADMIN_USERNAME, load_or_bootstrap_auth
     from appliance.capabilities import build_builtin_registry, create_capabilities_router
+    from appliance.component_installer import build_component_installer
     from appliance.desktop_root import ApplianceDesktopRootMiddleware
     from appliance.diagnostics import ApplianceDiagnosticService, create_diagnostics_router
     from appliance.hub import HubCatalog, HubService, create_hub_router
@@ -592,7 +593,10 @@ def register_app(app: Any, context: Any) -> None:
         )
     )
 
-    os_profile = OSProfileService(data_dir)
+    os_profile = OSProfileService(
+        data_dir,
+        installer_hook=build_component_installer(),
+    )
     app.state.echo_os_profile = os_profile
     app.include_router(
         create_profile_router(

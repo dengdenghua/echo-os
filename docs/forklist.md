@@ -21,6 +21,9 @@
 | 11 | `siphon/openai_gateway/` | 低 | P2 |
 | 12 | `suckers/public/builtins/` | 低 | P2 |
 | 13 | 独立仓或 `ui/` 子模块 | 高（对接新后端 API）| P3 |
+| 14 | `appliance/engines/`（来源 `echo-tv: echo_tv/engines/`） | 低（解耦路径，保留租约与校验） | P1 |
+| 15 | `appliance/computer_session/`（来源 `echo-tv: echo_tv/computer_plugin/`） | 低（独立便笺存储 + 跨平台导入保护） | P1 |
+| 16 | `deploy/tv-lite/build_deb.py`（来源 `echo-tv: scripts/build_deb.py`） | 低（适配 `echo-os-tv-lite` 与 `echo-os-computer`） | P1 |
 
 ---
 
