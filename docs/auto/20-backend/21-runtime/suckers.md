@@ -79,11 +79,13 @@ Suckers = skill pool.
 | `codex_plugin_skills.py` | — |
 | `collaboration_skills.py` | One shared tool surface for native, Codex and OpenCode group execution. |
 | `computer_api_skills.py` | Agent-facing computer automation skills. |
+| `computer_feedback.py` | Content-free desktop activity signal for the owning Electron shell. |
 | `computer_macos.py` | — |
 | `computer_skills.py` | — |
 | `computer_uia_skills.py` | — |
 | `computer_use_loop.py` | — |
 | `computer_use_record.py` | Record a successful computer-use loop as a journal Trajectory. |
+| `computer_windows.py` | Activate and validate a confirmed Windows desktop target before input. |
 | `crawler_skills.py` | — |
 | `cron_skills.py` | cron_skills · let the agent self-schedule a future turn from inside a turn. |
 | `delegation_budget.py` | Smart per-turn delegation budget. |
@@ -128,12 +130,13 @@ Suckers = skill pool.
 | `verify_skills.py` | Project verification · detect project type and run checks. |
 | `video_album_skills.py` | Video album skills (local AI video library). |
 | `web_skills.py` | — |
+| `work_computer_skills.py` | The existing Codex engine's tool for its local, separate work window. |
 | `workflow_skill.py` | Model-facing ``workflow`` skill (dsh ``tool-workflow``). |
 | `write_skills.py` | — |
 
 ## Who imports this
 
-**89** file(s) reference this package:
+**90** file(s) reference this package:
 
 - **`runtime/_cli_commands.py/`** · 1 file(s)
   - `runtime/_cli_commands.py`
@@ -164,13 +167,13 @@ Suckers = skill pool.
 - **`runtime/memory/`** · 2 file(s)
   - `runtime/memory/cowork/runtime.py`
   - `runtime/memory/hemolymph/composer.py`
-- **`runtime/platform/`** · 24 file(s)
+- **`runtime/platform/`** · 25 file(s)
   - `runtime/platform/config/builder.py`
   - `runtime/platform/lifecycle/demo.py`
   - `runtime/platform/plugins/bundled/clip_studio/__init__.py`
   - `runtime/platform/plugins/bundled/comfyui_bridge/__init__.py`
   - `runtime/platform/plugins/bundled/director_stage/__init__.py`
-  - _… and 19 more_
+  - _… and 20 more_
 - **`runtime/research/`** · 2 file(s)
   - `runtime/research/pipeline.py`
   - `runtime/research/prefetch.py`

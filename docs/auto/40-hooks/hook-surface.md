@@ -25,8 +25,8 @@
 
 ## `session_start` · 2 处
 
-- `runtime/sensing/gateway/realtime_turn_lifecycle.py:737`
-- `runtime/sensing/gateway/realtime_turn_lifecycle.py:745`
+- `runtime/sensing/gateway/realtime_turn_lifecycle.py:741`
+- `runtime/sensing/gateway/realtime_turn_lifecycle.py:749`
 
 ## `stop` · 2 处
 
@@ -35,6 +35,6 @@
 
 ## `user_prompt` · 2 处
 
-- `runtime/sensing/gateway/realtime_turn_lifecycle.py:738`
-- `runtime/sensing/gateway/realtime_turn_lifecycle.py:747`
+- `runtime/sensing/gateway/realtime_turn_lifecycle.py:742`
+- `runtime/sensing/gateway/realtime_turn_lifecycle.py:751`
 

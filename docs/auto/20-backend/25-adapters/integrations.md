@@ -9,6 +9,7 @@
 | Module | Summary |
 | --- | --- |
 | `local_auth/config.py` | — |
+| `local_auth/desktop_owner.py` | Bind a shell-owned, per-launch account only to a local native desktop. |
 | `local_auth/passwords.py` | — |
 | `local_auth/router.py` | — |
 | `oct/client.py` | oct 账号网关 HTTP 客户端 helpers。 |
@@ -20,8 +21,10 @@
 
 ## Who imports this
 
-**1** file(s) reference this package:
+**2** file(s) reference this package:
 
+- **`runtime/cli_serve.py/`** · 1 file(s)
+  - `runtime/cli_serve.py`
 - **`runtime/platform/`** · 1 file(s)
   - `runtime/platform/ui/_app_auth_routers.py`
 

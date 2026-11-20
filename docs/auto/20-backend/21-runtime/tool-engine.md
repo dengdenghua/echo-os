@@ -50,6 +50,7 @@
 | `session_reference.py` | Echo Native cross-session reference resolver. |
 | `session_reference_uri.py` | Canonical Echo session URI and inline mention encoding. |
 | `skill_gate.py` | Shared pre-execution safety gate for direct skill dispatch. |
+| `tool_images.py` | Bounded visual observations for external engines; never fetch remote URLs. |
 | `tool_output_pruner.py` | Deterministic head/middle/tail pruning for over-budget tool results. |
 | `tool_output_spill.py` | Session-scoped spill storage for oversized plain-text tool results. |
 | `tool_protocol.py` | — |
@@ -58,7 +59,7 @@
 
 ## Who imports this
 
-**30** file(s) reference this package:
+**33** file(s) reference this package:
 
 - **`runtime/cli_core.py/`** · 1 file(s)
   - `runtime/cli_core.py`
@@ -71,13 +72,13 @@
   - `runtime/core/cerebrum/react_action_outcomes.py`
   - `runtime/core/cerebrum/react_execution_receipts.py`
   - _… and 2 more_
-- **`runtime/execution/`** · 8 file(s)
+- **`runtime/execution/`** · 11 file(s)
+  - `runtime/execution/codebuddy_events.py`
+  - `runtime/execution/codebuddy_roles.py`
   - `runtime/execution/codex_backend/dynamic_tools.py`
   - `runtime/execution/codex_backend/role_context.py`
   - `runtime/execution/opencode_roles.py`
-  - `runtime/execution/subagents/sessions.py`
-  - `runtime/execution/suckers/_ephemeral_tool_exec.py`
-  - _… and 3 more_
+  - _… and 6 more_
 - **`runtime/memory/`** · 1 file(s)
   - `runtime/memory/cowork/runtime.py`
 - **`runtime/platform/`** · 1 file(s)

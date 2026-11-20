@@ -25,23 +25,23 @@ graph LR
   sensing[sensing]
   adapters[adapters]
   platform[platform]
-  sensing -- 193 --> platform
-  sensing -- 154 --> safety
-  execution -- 141 --> platform
+  sensing -- 198 --> platform
+  sensing -- 159 --> safety
+  execution -- 149 --> platform
+  sensing -- 116 --> execution
   sensing -- 104 --> memory
-  sensing -- 103 --> execution
   safety -- 99 --> platform
-  execution -- 90 --> safety
+  execution -- 94 --> safety
   memory -- 67 --> platform
   core -- 64 --> platform
-  sensing -- 52 --> protocol
+  sensing -- 53 --> protocol
   platform -- 51 --> safety
-  platform -- 41 --> execution
+  platform -- 42 --> execution
   sensing -- 38 --> adapters
   sensing -- 34 --> core
   core -- 33 --> safety
-  execution -- 32 --> memory
-  core -- 30 --> execution
+  execution -- 33 --> memory
+  core -- 32 --> execution
   memory -- 29 --> safety
   platform -- 22 --> sensing
   safety -- 22 --> memory
@@ -63,6 +63,7 @@ graph LR
   tentacle -- 6 --> platform
   _cli_commands.py -- 5 --> memory
   _cli_commands.py -- 5 --> platform
+  cli_serve.py -- 5 --> adapters
   cli_serve.py -- 5 --> safety
   core -- 5 --> adapters
   memory -- 5 --> core
@@ -71,7 +72,6 @@ graph LR
   adapters -- 4 --> sensing
   cli_core.py -- 4 --> execution
   cli_run.py -- 4 --> execution
-  cli_serve.py -- 4 --> adapters
   cli_serve.py -- 4 --> platform
   execution -- 4 --> protocol
   platform -- 4 --> tentacle

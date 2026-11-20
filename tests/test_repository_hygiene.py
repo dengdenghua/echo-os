@@ -52,6 +52,7 @@ ALLOWED_TRACKED_PATHS = {
     # requirements are unwelcome.
     "deploy/appliance/build-requirements.lock",
     "deploy/appliance/runtime-requirements.lock",
+    "resources/kane-capabilities/plugins/lighttools-control/requirements.lock",
     # Fixtures .gitignore un-ignores on purpose (see the "Versioned
     # test/benchmark fixtures required by fresh-clone validation" block): a
     # fresh clone cannot regenerate them, so their .db/.log/.jsonl suffixes are

@@ -49,6 +49,7 @@
 | `attack_memory.py` | Antibody memory — the immunity protocol's Memory tier. |
 | `file_safety.py` | — |
 | `identity.py` | — |
+| `internal_token.py` | Internal, same-process service token for agent→gateway calls. |
 | `path_denylist.py` | User-defined path denylist — Marvis-style "不可读取文件夹". |
 | `path_guard.py` | — |
 | `principal.py` | Request principal resolution and role gates for shared deployments. |
@@ -60,7 +61,7 @@
 
 ## Who imports this
 
-**178** file(s) reference this package:
+**184** file(s) reference this package:
 
 - **`runtime/adapters/`** · 5 file(s)
   - `runtime/adapters/integrations/local_auth/router.py`
@@ -78,13 +79,13 @@
   - `runtime/core/nerves/reflex/actions.py`
   - `runtime/core/nerves/reflex/broadcast.py`
   - `runtime/core/nerves/reflex/tiers.py`
-- **`runtime/execution/`** · 28 file(s)
+- **`runtime/execution/`** · 30 file(s)
+  - `runtime/execution/codebuddy_roles.py`
   - `runtime/execution/codex_backend/account.py`
   - `runtime/execution/codex_backend/model_profile.py`
   - `runtime/execution/codex_backend/role_runner.py`
   - `runtime/execution/cron_context.py`
-  - `runtime/execution/cron_executor.py`
-  - _… and 23 more_
+  - _… and 25 more_
 - **`runtime/memory/`** · 14 file(s)
   - `runtime/memory/diagnostics/_trace_store_replay_storage.py`
   - `runtime/memory/diagnostics/_trace_store_storage.py`
@@ -113,13 +114,13 @@
   - `runtime/safety/evolution/fitness.py`
   - `runtime/safety/evolution/proposal_ledger.py`
   - _… and 17 more_
-- **`runtime/sensing/`** · 74 file(s)
+- **`runtime/sensing/`** · 78 file(s)
   - `runtime/sensing/gateway/_agent_trace_router_stores.py`
+  - `runtime/sensing/gateway/_config_endpoints_codebuddy.py`
   - `runtime/sensing/gateway/_config_endpoints_codex.py`
   - `runtime/sensing/gateway/_config_endpoints_local_models.py`
   - `runtime/sensing/gateway/_config_endpoints_security.py`
-  - `runtime/sensing/gateway/_cowork_group_access.py`
-  - _… and 69 more_
+  - _… and 73 more_
 - **`runtime/tentacle/`** · 2 file(s)
   - `runtime/tentacle/coordinator.py`
   - `runtime/tentacle/dashboard.py`

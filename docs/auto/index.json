@@ -1,7 +1,7 @@
 {
   "version": 2,
-  "generated_at": "2026-10-31T03:35:12+00:00",
-  "files_analyzed": 27,
+  "generated_at": "2026-11-20T05:55:22+00:00",
+  "files_analyzed": 28,
   "tree": [
     {
       "type": "doc",
@@ -155,6 +155,11 @@
               "type": "doc",
               "title": "echo Echo",
               "path": "20-backend/26-agents/general.md"
+            },
+            {
+              "type": "doc",
+              "title": "💻 Kane",
+              "path": "20-backend/26-agents/kane.md"
             }
           ]
         }

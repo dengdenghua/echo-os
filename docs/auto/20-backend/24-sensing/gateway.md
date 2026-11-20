@@ -37,6 +37,7 @@
 | `_channels_persist.py` | — |
 | `_computer_appshot_routes.py` | Appshot and native desktop-target routes for computer automation. |
 | `_config_endpoints.py` | Endpoint handlers for the config router. |
+| `_config_endpoints_codebuddy.py` | Local CodeBuddy account helpers; the official CLI owns credentials. |
 | `_config_endpoints_codex.py` | Principal-scoped Coder/Codex account and model control endpoints. |
 | `_config_endpoints_custom_models.py` | Custom-model lifecycle endpoints for the config router. |
 | `_config_endpoints_local_models.py` | Local-model discovery + one-click import endpoints for the config router. |
@@ -170,6 +171,7 @@
 | `deep_research_router.py` | Deep research API router. |
 | `deployments_router.py` | — |
 | `design_studio_router.py` | Local creative-workbench integrations used by the Design canvas. |
+| `engine_packages_router.py` | Execution engines in the store: list, install, uninstall. |
 | `enterprise_assets_router.py` | Agent 消费企业版角色资产库(数字分身归并 C · 消费侧,只读)。 |
 | `evolution_ops/budget.py` | Budget subsystem for evolution operators. |
 | `evolution_ops/curriculum.py` | Curriculum subsystem for evolution operators. |
@@ -216,6 +218,7 @@
 | `prompts_router.py` | Prompts router · ``/api/prompts/*``. |
 | `realtime_approval.py` | Approval bridge between the blocking react loop and the async gateway. |
 | `realtime_cerebrum.py` | Cerebrum-backed realtime runtime. |
+| `realtime_codebuddy_backend.py` | Translate an official CodeBuddy session into Echo's ordinary realtime items. |
 | `realtime_codex_backend.py` | Realtime driver for the isolated Codex App Server execution backend. |
 | `realtime_echo.py` | Echo runtime — reference :class:`RealtimeRuntime` implementation. |
 | `realtime_engine_history.py` | Project the authorized Echo journal into an external engine's missing context. |
@@ -275,6 +278,7 @@
 | `waiting_escalation.py` | Waiting-user escalation watchdog — side-channel notifications when an operator approval blocks longer than a threshold. |
 | `wiki_generic.py` | Project-agnostic wiki generator · scans an arbitrary user-selected folder and writes a navigable static documentation tree under ``<root>/.echo-wiki/``. |
 | `wiki_router.py` | — |
+| `work_computer_router.py` | Authenticated local work-window controls. No remote-host or model endpoint. |
 | `workbench_packages_router.py` | Static delivery contract for installed remote workbench surfaces. |
 | `workspace_api_router.py` | Workspace HTTP API · ``/api/workspaces/*``. |
 | `workspaces_router.py` | Workspace manifest API. |
