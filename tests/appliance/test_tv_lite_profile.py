@@ -15,8 +15,9 @@ from appliance.profile import (
     resolve_os_profile,
 )
 from appliance.security import ApplianceAuthenticator
+from runtime.safety.auth.identity import encode_jwt_hs256
 
-JWT_SECRET = "test-secret-for-tv-lite-profile"
+JWT_SECRET = "test-secret-for-tv-lite-profile-1234567890"
 
 
 def _make_client(
@@ -37,8 +38,10 @@ def _make_client(
     return TestClient(app), service, auth, audit
 
 
-def _auth_header(auth: ApplianceAuthenticator) -> dict[str, str]:
-    token = auth.issue_token("admin")
+def _auth_header(_auth: ApplianceAuthenticator) -> dict[str, str]:
+    token = encode_jwt_hs256(
+        {"sub": "local:admin", "iat": 0, "exp": 9_999_999_999}, secret=JWT_SECRET
+    )
     return {"Authorization": f"Bearer {token}"}
 
 
@@ -116,7 +119,7 @@ def test_component_install_and_uninstall_require_auth_and_persist(tmp_path: Path
     assert remove_resp.json()["component"]["installed"] is False
 
     entries = audit.recent(limit=10)
-    actions = [entry["action"] for entry in entries]
+    actions = [entry["payload"]["action"] for entry in entries]
     assert "component.install" in actions
     assert "component.uninstall" in actions
 
