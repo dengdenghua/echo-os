@@ -249,10 +249,18 @@ def test_native_plugin_is_accepted_by_system_debian_archive_tools(
         assert "usr/lib/systemd/system/echo-omv-bridge.service" in contents.stdout
         return
 
-    # macOS does not ship dpkg-deb, but its system libarchive can independently
-    # parse both the outer ar container and the two Debian tar members. Linux CI
-    # still takes the stronger dpkg-deb branch above.
-    archive_tool = shutil.which("bsdtar") or shutil.which("tar")
+    # macOS and Windows do not ship dpkg-deb, but system libarchive (bsdtar) can
+    # independently parse both the outer ar container and the two Debian tar
+    # members. On Windows, prefer System32\tar.exe (libarchive bsdtar) over any
+    # MSYS/Git Bash GNU tar on PATH, which treats drive letters as remote hosts.
+    # Linux CI still takes the stronger dpkg-deb branch above.
+    archive_tool: str | None = None
+    if os.name == "nt":
+        system32_tar = Path(os.environ.get("SYSTEMROOT", r"C:\Windows")) / "System32" / "tar.exe"
+        if system32_tar.is_file():
+            archive_tool = str(system32_tar)
+    if archive_tool is None:
+        archive_tool = shutil.which("bsdtar") or shutil.which("tar")
     assert archive_tool is not None, "a system libarchive tar is required"
     extracted = tmp_path / "system-archive"
     extracted.mkdir()

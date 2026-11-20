@@ -40,11 +40,12 @@ interfaces.
 Flow:
 
 1. Backend changes an endpoint.
-2. `make openapi-snapshot` runs the snapshot drift test with
-   `ECHO_OPENAPI_WRITE=1`, refreshing
-   `docs/openapi-snapshot.json`.
-3. `make frontend-types` regenerates
-   `frontend/src/core/api/openapi-types.ts` from that snapshot.
+2. `ECHO_OPENAPI_WRITE=1 uv run pytest tests/test_openapi_snapshot.py` runs the
+   snapshot drift test in write mode, refreshing `docs/openapi-snapshot.json`.
+   (On Windows PowerShell: `$env:ECHO_OPENAPI_WRITE="1"; uv run pytest tests/test_openapi_snapshot.py`,
+   and keep LF line endings.)
+3. `cd frontend && corepack pnpm generate-types` (or `pnpm generate-types`)
+   regenerates `frontend/src/core/api/openapi-types.ts` from that snapshot.
 4. PR reviewer sees three commits together: endpoint change,
    snapshot update, generated types update.
 5. Frontend code that imports from `openapi-types.ts` fails to
@@ -85,8 +86,8 @@ native `openapi-typescript` covers our current needs.
 - **`frontend/src/core/api/openapi-types.ts`** (~6500 lines
   auto-generated, gitignored? — we keep it tracked for PR
   reviewability) is the importable-to-UI type file.
-- **`make frontend-types`** is the regen command. CI can add
-  `frontend-types` + `git diff --exit-code` to gate against
+- **`cd frontend && corepack pnpm generate-types`** is the regen command. CI can add
+  `generate-types` + `git diff --exit-code` to gate against
   stale generated types.
 - **Backend endpoints that still return `dict[str, Any]`** emit
   generic `{[k: string]: unknown}` TS types · not immediately
@@ -105,11 +106,11 @@ Day-to-day:
 
 ```bash
 # Backend change, see shape drift
-pytest tests/test_openapi_snapshot.py
+uv run pytest tests/test_openapi_snapshot.py
 # → fails · regenerate
-make openapi-snapshot
+ECHO_OPENAPI_WRITE=1 uv run pytest tests/test_openapi_snapshot.py
 # → docs/openapi-snapshot.json updated
-make frontend-types
+cd frontend && corepack pnpm generate-types
 # → frontend/src/core/api/openapi-types.ts regenerated
 ```
 

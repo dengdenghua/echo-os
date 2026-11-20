@@ -99,7 +99,7 @@ done
 - 四类持久化 schema 前缀
 - `probe_run_user` 仍探测 `echo octopus admin`
 - 清理逻辑仍在
-- 仓库 URL 指向真实存在的 `octopus-os`（且不含 404 的 `echo-os`）
+- 仓库 URL 指向已统一的 `echo-os`（已于 2026-10-12 完成从 `octopus-os` 的切换，见第五节）
 - GHCR 镜像仍保留 `echo-os` 品牌
 
 已做负向验证：把 `OCTOPUS = "octopus"` 改成 `"echo"` 后该测试立即失败，恢复后转绿。

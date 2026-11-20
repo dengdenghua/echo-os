@@ -1,14 +1,17 @@
-# Contributing to echo-agent
+# Contributing to echo-os
 
 感谢你愿意贡献。这份文档覆盖**最小必要**的流程 · 不多规则。
 
 ## 开发环境
 
 ```bash
-git clone <repo> && cd echo-agent
-pip install -e ".[dev,serve,web,tracing]"
-make test        # 或 python -m pytest tests/ -q
+git clone <repo> && cd echo-os
+uv sync --locked --extra dev --extra serve
+uv run pytest                  # 仅运行 tests/appliance（pyproject testpaths）
+uv run pytest tests/ -q        # 运行完整测试套件（与 CI 对齐）
 ```
+
+> 跨平台说明：本仓库使用 `uv` 管理 Python 虚拟环境（Windows 下解释器位于 `.venv/Scripts/python.exe`，Linux/macOS 位于 `.venv/bin/python`，推荐统一用 `uv run ...`）；前端使用 `pnpm`（若未全局安装可用 `corepack pnpm`）。
 
 目标：**测试全绿 · lint 0 error**。
 
@@ -19,8 +22,8 @@ make test        # 或 python -m pytest tests/ -q
 
 ## 提交前硬性要求
 
-- [ ] `python -m pytest tests/` 全绿
-- [ ] `python -m tools.lint.invariant_check runtime/ tests/` 0 issue
+- [ ] `uv run pytest tests/ -q` 全绿
+- [ ] `uv run python -m tools.lint.invariant_check runtime/ tests/` 0 issue
 - [ ] 新增/修改的逻辑必须带**测试**（unit 或 integration）
 - [ ] 不引入新强依赖（默认只有 `pydantic`；其他必须走 `[project.optional-dependencies]` 软依赖）
 - [ ] 违反不变量的改动必须同步更新 [docs/invariants.md](docs/invariants.md)
