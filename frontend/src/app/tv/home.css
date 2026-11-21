@@ -147,33 +147,27 @@
   width: 100%;
   height: max(100svh, 100%);
   pointer-events: none;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    #000 58%,
+    transparent 98%
+  );
+  mask-image: linear-gradient(to bottom, #000 0%, #000 58%, transparent 98%);
 }
 .tv-top-shelf::before {
   content: "";
   z-index: -3;
   background: #31454b var(--shelf-art, var(--tv-wallpaper)) center / cover
     no-repeat;
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    #000 0%,
-    #000 62%,
-    transparent 100%
-  );
-  mask-image: linear-gradient(to bottom, #000 0%, #000 62%, transparent 100%);
 }
 .tv-home .tv-shelf-media {
   z-index: -2;
   object-fit: cover;
   object-position: center;
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    #000 0%,
-    #000 62%,
-    transparent 100%
-  );
-  mask-image: linear-gradient(to bottom, #000 0%, #000 62%, transparent 100%);
 }
 .tv-home[data-preview-expanded="true"] .tv-top-shelf::before,
+.tv-home[data-preview-expanded="true"] .tv-top-shelf::after,
 .tv-home[data-preview-expanded="true"] .tv-shelf-media {
   -webkit-mask-image: none;
   mask-image: none;
@@ -187,7 +181,7 @@
   content: "";
   background:
     linear-gradient(118deg, #06111c96, #07121c30 34%, transparent 56%),
-    linear-gradient(0deg, #0b111852 0%, #0b111824 22%, transparent 54%);
+    linear-gradient(0deg, transparent 0%, #0b111833 24%, transparent 56%);
 }
 .echo-tv .tv-home .tv-shelf-copy {
   color: #fff;
