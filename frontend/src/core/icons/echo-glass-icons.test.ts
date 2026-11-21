@@ -1,6 +1,4 @@
-﻿import { existsSync } from "node:fs";
-import { resolve } from "node:path";
-import { createElement } from "react";
+﻿import { createElement } from "react";
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import {
@@ -11,10 +9,7 @@ import {
   type TVTileIconKey,
 } from "./echo-glass-icons";
 import { EchoAppIcon } from "./echo-app-icons";
-import { tvTileArtSrc } from "@/app/tv/tile-art";
-
-// Vitest runs from the frontend root; jsdom rewrites import.meta.url.
-const publicDir = resolve(process.cwd(), "public");
+import { TVTileArt } from "@/app/tv/tile-art";
 
 describe("Echo app icon family", () => {
   it("draws artwork for every registered icon", () => {
@@ -27,9 +22,19 @@ describe("Echo app icon family", () => {
     }
   });
 
-  it("ships scene artwork for every TV tile", () => {
+  it("renders three-layer parallax artwork for every TV tile", () => {
     for (const key of Object.keys(TV_TILE_ICONS) as TVTileIconKey[]) {
-      expect(existsSync(`${publicDir}${tvTileArtSrc(key)}`), key).toBe(true);
+      const { container, unmount } = render(
+        createElement(TVTileArt, { app: key }),
+      );
+      expect(
+        container.querySelector("svg.tv-tile-object"),
+        key,
+      ).toBeInTheDocument();
+      expect(container.querySelector(".tv-layer-back"), key).not.toBeNull();
+      expect(container.querySelector(".tv-layer-mid"), key).not.toBeNull();
+      expect(container.querySelector(".tv-layer-front"), key).not.toBeNull();
+      unmount();
     }
   });
 

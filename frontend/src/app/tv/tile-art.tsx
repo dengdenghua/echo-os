@@ -1,4 +1,3 @@
-import { useState } from "react";
 import {
   BookOpen,
   Clapperboard,
@@ -12,7 +11,11 @@ import {
   Monitor,
   Settings,
 } from "lucide-react";
-import type { TVTileIconKey } from "@/core/icons/echo-glass-icons";
+import {
+  TV_TILE_ICONS,
+  type TVTileIconKey,
+} from "@/core/icons/echo-glass-icons";
+import { EchoAppIcon } from "@/core/icons/echo-app-icons";
 import "./tile-art.css";
 
 const symbols: Record<TVTileIconKey, typeof Search | null> = {
@@ -30,34 +33,18 @@ const symbols: Record<TVTileIconKey, typeof Search | null> = {
   plugins: Puzzle,
 };
 
-/** Full-bleed scene artwork (public/tv/tiles), Apple TV style. */
-export function tvTileArtSrc(app: TVTileIconKey): string {
-  return `/tv/tiles/${app}.webp`;
-}
-
 /**
- * Each TV app tile is one scene from the Echo sculpture series: a single
- * object on a calm shoreline. The line symbol is kept for high-contrast mode
- * and as the fallback if the artwork cannot load.
+ * tvOS 26 widescreen (5:3) layered Liquid Glass app icon.
+ * Each tile renders three independent depth groups (`.tv-layer-back`,
+ * `.tv-layer-mid`, `.tv-layer-front`) that shift at distinct parallax rates
+ * when focused/tilted; the line symbol is kept for high-contrast mode.
  */
 export function TVTileArt({ app }: { app: TVTileIconKey }) {
-  const [failed, setFailed] = useState(false);
   const Symbol = symbols[app];
+  const { icon } = TV_TILE_ICONS[app];
   return (
-    <span
-      className="tv-tile-art"
-      data-tile={app}
-      data-art-unavailable={failed || undefined}
-      aria-hidden="true"
-    >
-      <img
-        className="tv-tile-object"
-        src={tvTileArtSrc(app)}
-        alt=""
-        draggable={false}
-        decoding="async"
-        onError={() => setFailed(true)}
-      />
+    <span className="tv-tile-art" data-tile={app} aria-hidden="true">
+      <EchoAppIcon icon={icon} variant="tv" className="tv-tile-object" />
       {Symbol ? (
         <Symbol className="tv-art-outline" focusable="false" />
       ) : (

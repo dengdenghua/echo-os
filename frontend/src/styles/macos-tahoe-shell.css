@@ -278,8 +278,8 @@
  * ========================================================================== */
 @media (min-width: 721px) {
   .macos-desktop-root .mac-dock {
-    gap: 5px;
-    padding: 0 8px;
+    gap: 6px;
+    padding: 0 10px;
     border-radius: var(--tahoe-dock-radius);
     /* The nav is only a layout box; the platter is ::before. A filter or
        shadow here would blur a box that grows with every magnified icon. */
