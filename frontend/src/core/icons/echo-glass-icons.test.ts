@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+﻿import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { createElement } from "react";
 import { render } from "@testing-library/react";
@@ -10,17 +10,17 @@ import {
   echoGlassIconForApp,
   type TVTileIconKey,
 } from "./echo-glass-icons";
-import { EchoGlyph } from "./echo-glyph-icons";
+import { EchoAppIcon } from "./echo-app-icons";
 import { tvTileArtSrc } from "@/app/tv/tile-art";
 
 // Vitest runs from the frontend root; jsdom rewrites import.meta.url.
 const publicDir = resolve(process.cwd(), "public");
 
-describe("Echo glass glyph icon family", () => {
-  it("draws a line symbol for every registered icon", () => {
+describe("Echo app icon family", () => {
+  it("draws artwork for every registered icon", () => {
     for (const id of ECHO_GLASS_ICON_IDS) {
       const { container, unmount } = render(
-        createElement(EchoGlyph, { icon: id }),
+        createElement(EchoAppIcon, { icon: id }),
       );
       expect(container.querySelector("svg"), id).toBeInTheDocument();
       unmount();

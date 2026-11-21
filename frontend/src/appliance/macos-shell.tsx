@@ -44,7 +44,7 @@ import {
 
 import { cn } from "@/lib/utils";
 import { echoGlassIconForApp } from "@/core/icons/echo-glass-icons";
-import { EchoGlyph } from "@/core/icons/echo-glyph-icons";
+import { EchoAppIcon } from "@/core/icons/echo-app-icons";
 import "@/styles/echo-glass-icons.css";
 import { EchoMark } from "@/components/brand/echo-mark";
 import { getEchoAppArtwork } from "./echo-app-artworks";
@@ -189,7 +189,7 @@ export function MacAppIcon({
   state?: MacAppIconState;
   artwork?: ReactNode;
 }) {
-  // Dock、启动台、桌面和 Spotlight 共用同一套磨砂玻璃底板 + 白色单色符号。
+  // Dock、启动台、桌面和 Spotlight 共用同一套 macOS 26 风格的彩色玻璃图标。
   // 没有注册图标的应用回退到原有石墨图标。
   const glassIcon = iconUrl || artwork ? undefined : echoGlassIconForApp(appId);
   const showGlass = Boolean(glassIcon);
@@ -204,7 +204,7 @@ export function MacAppIcon({
 
   return (
     <span
-      className={cn("mac-app-icon", showGlass && "echo-glass-plate", className)}
+      className={cn("mac-app-icon", showGlass && "echo-app-tile", className)}
       style={
         {
           "--mac-app-gradient": gradient,
@@ -251,7 +251,7 @@ export function MacAppIcon({
       {iconUrl ? (
         <img src={iconUrl} alt="" className="mac-app-icon-image" />
       ) : showGlass && glassIcon ? (
-        <EchoGlyph icon={glassIcon.icon} className="mac-app-icon-symbol" />
+        <EchoAppIcon icon={glassIcon.icon} className="mac-app-icon-art-svg" />
       ) : appArtwork ? (
         appArtwork
       ) : (

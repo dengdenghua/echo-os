@@ -2,8 +2,8 @@
  * Echo app icon registry — one identity per app for every surface.
  *
  * Desktop surfaces (Dock, Launchpad, Spotlight, shortcuts, intent chips) draw
- * each id as a white line symbol on a shared frosted-glass plate
- * (`echo-glyph-icons.tsx`); the TV launcher shows full-bleed scene artwork
+ * each id as a macOS 26 style colourful glass icon with original artwork
+ * (`echo-app-icons.tsx`); the TV launcher shows full-bleed scene artwork
  * (`app/tv/tile-art.tsx`). Every surface reads this registry, so one edit here
  * updates every place an app appears.
  *
