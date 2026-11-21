@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 import { createElement } from "react";
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
@@ -6,25 +8,28 @@ import {
   ECHO_GLASS_TONES,
   TV_TILE_ICONS,
   echoGlassIconForApp,
+  type TVTileIconKey,
 } from "./echo-glass-icons";
-import { EchoVectorIcon } from "./echo-vector-icons";
+import { EchoGlyph } from "./echo-glyph-icons";
+import { tvTileArtSrc } from "@/app/tv/tile-art";
 
-describe("Echo precision vector icon family", () => {
-  it("renders a crisp square and wide SVG for every registered icon", () => {
+// Vitest runs from the frontend root; jsdom rewrites import.meta.url.
+const publicDir = resolve(process.cwd(), "public");
+
+describe("Echo glass glyph icon family", () => {
+  it("draws a line symbol for every registered icon", () => {
     for (const id of ECHO_GLASS_ICON_IDS) {
-      const square = render(createElement(EchoVectorIcon, { icon: id }));
-      const squareSvg = square.container.querySelector("svg");
-      expect(squareSvg, `${id} square`).toBeInTheDocument();
-      expect(squareSvg?.getAttribute("viewBox")).toBe("0 0 100 100");
-      square.unmount();
-
-      const wide = render(
-        createElement(EchoVectorIcon, { icon: id, variant: "wide" }),
+      const { container, unmount } = render(
+        createElement(EchoGlyph, { icon: id }),
       );
-      const wideSvg = wide.container.querySelector("svg");
-      expect(wideSvg, `${id} wide`).toBeInTheDocument();
-      expect(wideSvg?.getAttribute("viewBox")).toBe("0 0 160 96");
-      wide.unmount();
+      expect(container.querySelector("svg"), id).toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it("ships scene artwork for every TV tile", () => {
+    for (const key of Object.keys(TV_TILE_ICONS) as TVTileIconKey[]) {
+      expect(existsSync(`${publicDir}${tvTileArtSrc(key)}`), key).toBe(true);
     }
   });
 

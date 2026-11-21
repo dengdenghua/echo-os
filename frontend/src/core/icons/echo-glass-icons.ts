@@ -1,11 +1,11 @@
 /**
- * Echo precision vector icon family — one set of macOS-inspired artwork for
- * every surface.
+ * Echo app icon registry — one identity per app for every surface.
  *
- * Each icon is rendered by `<EchoVectorIcon />` (`echo-vector-icons.tsx`) in
- * either square (`1:1`, Dock / Launchpad / Spotlight / shortcuts / intent
- * chips) or wide (`5:3`, TV launcher) proportions. Every surface reads this
- * registry, so one edit here re-tones every place an app appears.
+ * Desktop surfaces (Dock, Launchpad, Spotlight, shortcuts, intent chips) draw
+ * each id as a white line symbol on a shared frosted-glass plate
+ * (`echo-glyph-icons.tsx`); the TV launcher shows full-bleed scene artwork
+ * (`app/tv/tile-art.tsx`). Every surface reads this registry, so one edit here
+ * updates every place an app appears.
  *
  * Tones group apps by job rather than decoration:
  *   brand    Echo itself, AI work and the app hub

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   BookOpen,
   Clapperboard,
@@ -11,12 +12,7 @@ import {
   Monitor,
   Settings,
 } from "lucide-react";
-import {
-  TV_TILE_ICONS,
-  type TVTileIconKey,
-} from "@/core/icons/echo-glass-icons";
-import { EchoVectorIcon } from "@/core/icons/echo-vector-icons";
-import "@/styles/echo-glass-icons.css";
+import type { TVTileIconKey } from "@/core/icons/echo-glass-icons";
 import "./tile-art.css";
 
 const symbols: Record<TVTileIconKey, typeof Search | null> = {
@@ -34,17 +30,34 @@ const symbols: Record<TVTileIconKey, typeof Search | null> = {
   plugins: Puzzle,
 };
 
-/** Precision vector tile art; the same family the desktop Dock uses. */
+/** Full-bleed scene artwork (public/tv/tiles), Apple TV style. */
+export function tvTileArtSrc(app: TVTileIconKey): string {
+  return `/tv/tiles/${app}.webp`;
+}
+
+/**
+ * Each TV app tile is one scene from the Echo sculpture series: a single
+ * object on a calm shoreline. The line symbol is kept for high-contrast mode
+ * and as the fallback if the artwork cannot load.
+ */
 export function TVTileArt({ app }: { app: TVTileIconKey }) {
+  const [failed, setFailed] = useState(false);
   const Symbol = symbols[app];
-  const { icon, tone } = TV_TILE_ICONS[app];
   return (
     <span
-      className="tv-tile-art echo-glass-surface"
-      data-echo-tone={tone}
+      className="tv-tile-art"
+      data-tile={app}
+      data-art-unavailable={failed || undefined}
       aria-hidden="true"
     >
-      <EchoVectorIcon icon={icon} variant="wide" className="tv-tile-object" />
+      <img
+        className="tv-tile-object"
+        src={tvTileArtSrc(app)}
+        alt=""
+        draggable={false}
+        decoding="async"
+        onError={() => setFailed(true)}
+      />
       {Symbol ? (
         <Symbol className="tv-art-outline" focusable="false" />
       ) : (

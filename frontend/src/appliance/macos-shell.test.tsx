@@ -64,7 +64,7 @@ describe("Echo desktop shell", () => {
     const icon = container.querySelector('[data-icon-source="glass"]');
     expect(icon).toBeInTheDocument();
     expect(icon).toHaveAttribute("data-echo-tone", "lagoon");
-    expect(icon?.querySelector("svg.mac-app-icon-vector")).toBeInTheDocument();
+    expect(icon?.querySelector("svg.mac-app-icon-symbol")).toBeInTheDocument();
     expect(icon?.querySelector(".mac-app-icon-glyph")).not.toBeInTheDocument();
     expect(icon?.querySelector(".mac-app-icon-specular")).toBeInTheDocument();
     expect(

@@ -44,7 +44,7 @@ import {
 
 import { cn } from "@/lib/utils";
 import { echoGlassIconForApp } from "@/core/icons/echo-glass-icons";
-import { EchoVectorIcon } from "@/core/icons/echo-vector-icons";
+import { EchoGlyph } from "@/core/icons/echo-glyph-icons";
 import "@/styles/echo-glass-icons.css";
 import { EchoMark } from "@/components/brand/echo-mark";
 import { getEchoAppArtwork } from "./echo-app-artworks";
@@ -189,8 +189,8 @@ export function MacAppIcon({
   state?: MacAppIconState;
   artwork?: ReactNode;
 }) {
-  // Dock、启动台、桌面和 Spotlight 共用同一套 macOS 风格精绘矢量图标。
-  // 没有注册图标的应用回退到原有线性图标。
+  // Dock、启动台、桌面和 Spotlight 共用同一套磨砂玻璃底板 + 白色单色符号。
+  // 没有注册图标的应用回退到原有石墨图标。
   const glassIcon = iconUrl || artwork ? undefined : echoGlassIconForApp(appId);
   const showGlass = Boolean(glassIcon);
   const appArtwork =
@@ -204,11 +204,7 @@ export function MacAppIcon({
 
   return (
     <span
-      className={cn(
-        "mac-app-icon",
-        showGlass && "echo-glass-surface",
-        className,
-      )}
+      className={cn("mac-app-icon", showGlass && "echo-glass-plate", className)}
       style={
         {
           "--mac-app-gradient": gradient,
@@ -255,11 +251,7 @@ export function MacAppIcon({
       {iconUrl ? (
         <img src={iconUrl} alt="" className="mac-app-icon-image" />
       ) : showGlass && glassIcon ? (
-        <EchoVectorIcon
-          icon={glassIcon.icon}
-          variant="square"
-          className="mac-app-icon-vector"
-        />
+        <EchoGlyph icon={glassIcon.icon} className="mac-app-icon-symbol" />
       ) : appArtwork ? (
         appArtwork
       ) : (
