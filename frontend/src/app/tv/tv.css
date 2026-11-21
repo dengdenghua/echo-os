@@ -1,4 +1,5 @@
-html:has(.echo-tv), body:has(.echo-tv) {
+html:has(.echo-tv),
+body:has(.echo-tv) {
   overflow: hidden;
   scrollbar-gutter: auto;
 }
@@ -17,7 +18,9 @@ html:has(.echo-tv), body:has(.echo-tv) {
   color-scheme: dark;
   scrollbar-width: none;
 }
-.echo-tv::-webkit-scrollbar { display: none; }
+.echo-tv::-webkit-scrollbar {
+  display: none;
+}
 .echo-tv * {
   box-sizing: border-box;
 }
@@ -375,6 +378,19 @@ html:has(.echo-tv), body:has(.echo-tv) {
   display: flex;
   justify-content: flex-end;
   z-index: 3;
+}
+.tv-dialog-backdrop:has(.tv-conversation) {
+  align-items: center;
+  justify-content: center;
+  padding: clamp(16px, 3.6vh, 48px) clamp(16px, 4vw, 64px);
+  z-index: 30;
+  background: radial-gradient(
+    ellipse at 50% 100%,
+    rgba(6, 12, 24, 0.58),
+    rgba(6, 12, 24, 0.24)
+  );
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 .tv-agent {
   width: min(720px, 58vw);

@@ -14,6 +14,7 @@ import { saveWatchProgress } from "@/core/tv/playback";
 import { Link, Route, Routes, useLocation } from "react-router-dom";
 
 const list = vi.hoisted(() => vi.fn());
+const taskProjection = vi.hoisted(() => vi.fn());
 const session = vi.hoisted(() => ({ actor: "tv-test" }));
 vi.mock(import("@/core/storage/api"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -27,7 +28,7 @@ vi.mock("@/appliance/agent-health", () => ({
   useAgentDesktopHealth: () => ({ state: "unavailable" }),
 }));
 vi.mock("@/appliance/task-space", () => ({
-  useEchoTaskProjection: () => ({}),
+  useEchoTaskProjection: taskProjection,
   startEchoTask: vi.fn(),
 }));
 vi.mock("@/providers/AuthProvider", () => ({
@@ -42,6 +43,8 @@ beforeEach(() => {
   HTMLElement.prototype.scrollTo = vi.fn();
   list.mockReset();
   list.mockResolvedValue([]);
+  taskProjection.mockReset();
+  taskProjection.mockReturnValue({});
 });
 
 it("follows the desktop wallpaper and gives each TV app a decorative tile", () => {
@@ -969,4 +972,83 @@ it("previews the focused movie silently and switches titles in full screen", asy
   expect(screen.getByRole("dialog", { name: "乙预览" })).toBeVisible();
   fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
   expect(library).toHaveFocus();
+});
+
+it("starts in 4K ambient picture-frame mode, wakes on remote or pointer input, and returns on Escape or idle", () => {
+  vi.useFakeTimers();
+  const view = renderWithProviders(<TVPage />);
+  try {
+    const home = screen.getByRole("region", { name: "娱乐模式首页" });
+    const echo = screen.getByRole("button", { name: "呼出 Echo" });
+    expect(home).toHaveAttribute("data-ambient", "true");
+    expect(echo).toHaveFocus();
+
+    // Keyboard input wakes the single-row launcher rail.
+    fireEvent.keyDown(echo, { key: "ArrowRight" });
+    expect(home).toHaveAttribute("data-ambient", "false");
+
+    // Pressing Escape on the bare home rail returns to the 4K picture frame.
+    const active = document.activeElement ?? echo;
+    fireEvent.keyDown(active, { key: "Escape" });
+    fireEvent.keyUp(active, { key: "Escape" });
+    expect(home).toHaveAttribute("data-ambient", "true");
+
+    // Moving the pointer wakes the launcher rail again.
+    fireEvent.pointerMove(home, { clientX: 240, clientY: 180 });
+    expect(home).toHaveAttribute("data-ambient", "false");
+
+    // After 15 seconds of inactivity on home, it gently drifts back to ambient mode.
+    act(() => {
+      vi.advanceTimersByTime(15_000);
+    });
+    expect(home).toHaveAttribute("data-ambient", "true");
+  } finally {
+    view.unmount();
+    vi.useRealTimers();
+  }
+});
+
+it("shows 10-foot remote quick-intent pills and live background task status in Echo overlay", async () => {
+  taskProjection.mockReturnValue({
+    projection: {
+      tasks: [
+        {
+          id: "task-1",
+          threadId: "thread-live-1",
+          title: "整理家庭旅行相册",
+          status: "running",
+          displayStatus: "running",
+        },
+      ],
+    },
+    refresh: vi.fn(),
+  });
+  renderWithProviders(<TVPage />);
+  fireEvent.click(screen.getByRole("button", { name: "呼出 Echo" }));
+  const dialog = screen.getByRole("dialog", { name: "Echo 对话" });
+  expect(within(dialog).getByText("1 个后台任务正在运行")).toBeInTheDocument();
+
+  const intents = within(dialog).getByRole("group", { name: "快捷指令" });
+  const pill = within(intents).getByRole("button", {
+    name: "总结最近新增的家庭照片",
+  });
+  expect(
+    within(intents).getByRole("button", { name: "检查存储空间与设备健康" }),
+  ).toBeInTheDocument();
+  expect(
+    within(intents).getByRole("button", {
+      name: "帮我找一部适合今晚看的影片",
+    }),
+  ).toBeInTheDocument();
+
+  const sendButton = await within(dialog).findByRole("button", {
+    name: "发送任务",
+  });
+  await waitFor(() => expect(sendButton).toBeDisabled());
+  fireEvent.click(pill);
+  expect(
+    within(dialog).getByRole("textbox", { name: "给 Agent 的任务" }),
+  ).toHaveValue("总结最近新增的家庭照片");
+  await waitFor(() => expect(sendButton).toBeEnabled());
+  expect(sendButton).toHaveFocus();
 });

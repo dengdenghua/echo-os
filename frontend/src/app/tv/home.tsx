@@ -371,6 +371,9 @@ export function TVHome({
   const [selected, setSelected] = useState<TVHomeAction>("echo");
   const [recentKey, setRecentKey] = useState("");
   const [expanded, setExpanded] = useState(false);
+  const [ambient, setAmbient] = useState(() => !returnTile);
+  const suppressInitialFocus = useRef(true);
+  const lastPointer = useRef<{ x: number; y: number } | null>(null);
   const home = useRef<HTMLElement>(null);
   const launcher = useRef<HTMLDivElement>(null);
   const shortcutGrid = useRef<HTMLDivElement>(null);
@@ -407,7 +410,10 @@ export function TVHome({
     return () => element?.removeEventListener("tv-edit-tile", edit);
   }, []);
   useLayoutEffect(() => {
-    if (editId || covered) return;
+    if (editId || covered) {
+      suppressInitialFocus.current = false;
+      return;
+    }
     const target =
       focusId.current &&
       Array.from(
@@ -421,11 +427,64 @@ export function TVHome({
     if (target) {
       target.focus();
       focusId.current = "";
-    } else if (folderId)
+    } else if (folderId) {
       home.current
         ?.querySelector<HTMLElement>(".tv-folder-panel button")
         ?.focus();
+    } else if (
+      suppressInitialFocus.current &&
+      !home.current?.contains(document.activeElement)
+    ) {
+      home.current
+        ?.querySelector<HTMLButtonElement>("[data-tv-initial]")
+        ?.focus({ preventScroll: true });
+    }
+    suppressInitialFocus.current = false;
   }, [layout, editId, folderId, covered]);
+
+  const ambientBlocked =
+    expanded || Boolean(editId) || Boolean(folderId) || covered;
+  const isAmbient = ambient && !ambientBlocked;
+
+  useEffect(() => {
+    if (ambientBlocked) return;
+    const IDLE_MS = 15_000;
+    let idleTimer = ambient
+      ? 0
+      : window.setTimeout(() => setAmbient(true), IDLE_MS);
+    const wake = () => {
+      setAmbient(false);
+      if (idleTimer) window.clearTimeout(idleTimer);
+      idleTimer = window.setTimeout(() => setAmbient(true), IDLE_MS);
+    };
+    const onPointerMove = (e: PointerEvent) => {
+      const moved =
+        Boolean(e.movementX || e.movementY) ||
+        (lastPointer.current !== null
+          ? e.clientX !== lastPointer.current.x ||
+            e.clientY !== lastPointer.current.y
+          : e.clientX !== 0 || e.clientY !== 0);
+      lastPointer.current = { x: e.clientX, y: e.clientY };
+      if (moved) wake();
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || isRemoteBack(e.key)) return;
+      wake();
+    };
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
+    window.addEventListener("pointerdown", wake, { passive: true });
+    window.addEventListener("wheel", wake, { passive: true });
+    window.addEventListener("touchstart", wake, { passive: true });
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      if (idleTimer) window.clearTimeout(idleTimer);
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerdown", wake);
+      window.removeEventListener("wheel", wake);
+      window.removeEventListener("touchstart", wake);
+      window.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, [ambient, ambientBlocked]);
   const sources = useMemo(() => {
     if (covered) return [];
     const urls = new Map<string, number>();
@@ -544,6 +603,12 @@ export function TVHome({
         aria-label={id === "echo" ? "呼出 Echo" : label(id)}
         className={app ? "tv-launcher-app tv-tone-" + id : "tv-shortcut"}
         onFocus={(e) => {
+          if (
+            !suppressInitialFocus.current &&
+            !(initial && e.relatedTarget === null)
+          ) {
+            setAmbient(false);
+          }
           setFocusLight(e.currentTarget, e.relatedTarget);
           select(e.currentTarget);
         }}
@@ -594,6 +659,7 @@ export function TVHome({
       ref={home}
       className="tv-home"
       aria-label="娱乐模式首页"
+      data-ambient={isAmbient ? "true" : "false"}
       data-selected-app={shelfTile}
       data-shelf-kind={feature?.kind ?? "app"}
       data-preview-expanded={expanded}
@@ -601,6 +667,28 @@ export function TVHome({
         (unavailable && !feature && selected === "echo") || undefined
       }
       onKeyDown={(event) => {
+        if (
+          !covered &&
+          !editId &&
+          !folderId &&
+          !expanded &&
+          !event.defaultPrevented &&
+          isRemoteBack(event.key)
+        ) {
+          event.preventDefault();
+          setAmbient((current) => {
+            const next = !current;
+            const shell = home.current?.closest<HTMLElement>(".echo-tv");
+            if (next && shell && shell.scrollTop > 0) {
+              shell.scrollTo({
+                top: 0,
+                behavior: reduceMotion ? "instant" : "smooth",
+              });
+            }
+            return next;
+          });
+          return;
+        }
         const card = event.target;
         if (
           covered ||
@@ -795,6 +883,10 @@ export function TVHome({
             </button>
           )}
         </div>
+        <div className="tv-ambient-whisper" aria-hidden="true">
+          <span className="tv-ambient-dot" />
+          <span>移动指针或按方向键唤出导览 · 按确认键呼出 Echo</span>
+        </div>
         <div
           ref={launcher}
           className="tv-launcher"
@@ -873,7 +965,10 @@ export function TVHome({
                   data-tv-focus
                   className="tv-resume-card"
                   aria-label={`${photo ? "查看照片" : "继续播放"} ${item.name}`}
-                  onFocus={(event) => chooseRecent(item, event.currentTarget)}
+                  onFocus={(event) => {
+                    if (!suppressInitialFocus.current) setAmbient(false);
+                    chooseRecent(item, event.currentTarget);
+                  }}
                   onPointerMove={(event) => {
                     if (event.pointerType === "mouse")
                       chooseRecent(item, event.currentTarget);

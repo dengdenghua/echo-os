@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { startEchoTask, useEchoTaskProjection } from "@/appliance/task-space";
 import { tvRequest } from "@/core/tv/api";
@@ -7,6 +7,19 @@ import { useAuth } from "@/providers/AuthProvider";
 import { useTVDialogFocus } from "./use-tv-focus";
 import { TVTextField } from "./text-field";
 import { TVThread, tvStatus } from "./thread";
+
+const QUICK_INTENTS = [
+  "总结最近新增的家庭照片",
+  "检查存储空间与设备健康",
+  "帮我找一部适合今晚看的影片",
+] as const;
+
+const ACTIVE_TASK_STATUS_SET = new Set([
+  "pending",
+  "running",
+  "verifying",
+  "repairing",
+]);
 
 export function TVAgentPanel({
   onClose,
@@ -22,6 +35,8 @@ export function TVAgentPanel({
   onThreadChange?: (id: string | null) => void;
 }) {
   const root = useRef<HTMLDivElement>(null),
+    submitButton = useRef<HTMLButtonElement>(null),
+    focusSubmitNext = useRef(false),
     submitting = useRef(false),
     alive = useRef(true);
   const [prompt, setPrompt] = useState(initialPrompt),
@@ -70,7 +85,28 @@ export function TVAgentPanel({
     engine === "codex"
       ? readiness.data?.execution_available === true
       : buddy.data?.available === true;
+  const tasks = projection.projection?.tasks ?? [];
+  const approvalTasks = tasks.filter(
+    (t) =>
+      (t.status === "waiting_approval" ||
+        t.displayStatus === "waiting_approval") &&
+      t.threadId,
+  );
+  const activeTasks = tasks.filter(
+    (t) =>
+      ACTIVE_TASK_STATUS_SET.has(t.status) &&
+      !t.leaseHealth?.recoveryNeeded &&
+      t.threadId,
+  );
+  const bannerTask = approvalTasks[0] ?? activeTasks[0];
   useTVDialogFocus(root);
+  useLayoutEffect(() => {
+    if (!focusSubmitNext.current) return;
+    focusSubmitNext.current = false;
+    if (submitButton.current && !submitButton.current.disabled) {
+      submitButton.current.focus();
+    }
+  }, [prompt, ready, busy]);
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -196,19 +232,48 @@ export function TVAgentPanel({
                 <button data-tv-focus data-tv-back onClick={onClose}>
                   返回娱乐模式
                 </button>
-                <h2>有什么想做的？</h2>
+                <div className="tv-echo-sheet-brand">
+                  <div className="tv-welcome-mark" aria-hidden="true">
+                    <img src="/images/echo.svg" alt="" />
+                  </div>
+                  <div className="tv-echo-sheet-titles">
+                    <h2>有什么想做的？</h2>
+                    <p className="tv-muted">
+                      聊想法、检索知识，或交给 Echo 一个任务。
+                    </p>
+                  </div>
+                </div>
                 <button data-tv-focus onClick={() => setHistory(true)}>
                   对话记录
                 </button>
               </header>
-              <p className="tv-muted">
-                聊想法、检索知识，或交给 Echo 一个任务。
-              </p>
-              <div className="tv-welcome-mark" aria-hidden="true">
-                <img src="/images/echo.svg" alt="" />
-              </div>
+              {bannerTask && (
+                <button
+                  type="button"
+                  data-tv-focus
+                  className="tv-live-task-banner"
+                  data-tone={approvalTasks.length > 0 ? "approval" : "active"}
+                  onClick={() => {
+                    setThread(bannerTask.threadId);
+                    onThreadChange(bannerTask.threadId);
+                  }}
+                >
+                  <span className="tv-live-task-dot" aria-hidden="true" />
+                  <span className="tv-live-task-copy">
+                    <strong>
+                      {approvalTasks.length > 0
+                        ? "有任务等待审批"
+                        : `${activeTasks.length} 个后台任务正在运行`}
+                    </strong>
+                    <small>{bannerTask.title}</small>
+                  </span>
+                  <span className="tv-live-task-cta" aria-hidden="true">
+                    查看对话
+                  </span>
+                </button>
+              )}
               {!ready && (
-                <section role="status">
+                <section role="status" className="tv-echo-readiness">
                   <p>
                     {readiness.isPending
                       ? "正在检查助手…"
@@ -216,48 +281,40 @@ export function TVAgentPanel({
                         ? "暂时无法检查助手状态，请重试。"
                         : "请先在娱乐模式的模型设置中接入可用模型。"}
                   </p>
-                  <button
-                    data-tv-focus
-                    onClick={() => void readiness.refetch()}
-                  >
-                    重新检查
-                  </button>
-                  <button data-tv-focus onClick={onSettings}>
-                    打开模型设置
-                  </button>
+                  <div className="tv-actions">
+                    <button
+                      data-tv-focus
+                      onClick={() => void readiness.refetch()}
+                    >
+                      重新检查
+                    </button>
+                    <button data-tv-focus onClick={onSettings}>
+                      打开模型设置
+                    </button>
+                  </div>
                 </section>
               )}
-              <div aria-label="执行引擎">
-                <button
-                  data-tv-focus
-                  aria-pressed={engine === "codex"}
-                  onClick={() => setEngine("codex")}
-                >
-                  Codex
-                </button>
-                <button
-                  data-tv-focus
-                  aria-pressed={engine === "codebuddy"}
-                  onClick={() => setEngine("codebuddy")}
-                >
-                  CodeBuddy
-                </button>
+              <div
+                className="tv-quick-intents"
+                role="group"
+                aria-label="快捷指令"
+              >
+                {QUICK_INTENTS.map((intent) => (
+                  <button
+                    key={intent}
+                    type="button"
+                    data-tv-focus
+                    className="tv-quick-intent-pill"
+                    aria-pressed={prompt === intent}
+                    onClick={() => {
+                      focusSubmitNext.current = true;
+                      setPrompt(intent);
+                    }}
+                  >
+                    {intent}
+                  </button>
+                ))}
               </div>
-              {engine === "codebuddy" && models.data?.models?.length ? (
-                <select
-                  data-tv-focus
-                  aria-label="CodeBuddy 模型"
-                  value={model}
-                  onChange={(e) => setModel(e.target.value)}
-                >
-                  <option value="auto">官方默认模型</option>
-                  {models.data.models.map((m) => (
-                    <option key={m} value={m}>
-                      {m}
-                    </option>
-                  ))}
-                </select>
-              ) : null}
               <TVTextField
                 label="给 Agent 的任务"
                 multiline
@@ -265,14 +322,50 @@ export function TVAgentPanel({
                 onChange={setPrompt}
                 placeholder="说说你的想法…"
               />
-              <button
-                data-tv-focus
-                className="tv-primary"
-                disabled={!prompt.trim() || busy || !ready}
-                onClick={() => void submit()}
-              >
-                {busy ? "正在提交…" : "发送任务"}
-              </button>
+              <div className="tv-echo-compose-bar">
+                <div className="tv-echo-engine-group">
+                  <div className="tv-engine-pills" aria-label="执行引擎">
+                    <button
+                      data-tv-focus
+                      aria-pressed={engine === "codex"}
+                      onClick={() => setEngine("codex")}
+                    >
+                      Codex
+                    </button>
+                    <button
+                      data-tv-focus
+                      aria-pressed={engine === "codebuddy"}
+                      onClick={() => setEngine("codebuddy")}
+                    >
+                      CodeBuddy
+                    </button>
+                  </div>
+                  {engine === "codebuddy" && models.data?.models?.length ? (
+                    <select
+                      data-tv-focus
+                      aria-label="CodeBuddy 模型"
+                      value={model}
+                      onChange={(e) => setModel(e.target.value)}
+                    >
+                      <option value="auto">官方默认模型</option>
+                      {models.data.models.map((m) => (
+                        <option key={m} value={m}>
+                          {m}
+                        </option>
+                      ))}
+                    </select>
+                  ) : null}
+                </div>
+                <button
+                  ref={submitButton}
+                  data-tv-focus
+                  className="tv-primary"
+                  disabled={!prompt.trim() || busy || !ready}
+                  onClick={() => void submit()}
+                >
+                  {busy ? "正在提交…" : "发送任务"}
+                </button>
+              </div>
               {error && (
                 <p role="alert" className="tv-error">
                   {error}
