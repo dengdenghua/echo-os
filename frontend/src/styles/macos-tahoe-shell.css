@@ -346,7 +346,6 @@
     transition-property: transform !important;
     transition-duration: var(--tahoe-spring-duration) !important;
     transition-timing-function: var(--tahoe-ease-spring) !important;
-    will-change: transform;
   }
 
   /* While the pointer is over the Dock the wave tracks it closely; on leave

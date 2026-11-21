@@ -12,12 +12,14 @@ import { EchoAppIcon } from "./echo-app-icons";
 import { TVTileArt } from "@/app/tv/tile-art";
 
 describe("Echo app icon family", () => {
-  it("draws artwork for every registered icon", () => {
+  it("draws pure-vector 4K artwork without bitmap blur filters for every registered icon", () => {
     for (const id of ECHO_GLASS_ICON_IDS) {
       const { container, unmount } = render(
         createElement(EchoAppIcon, { icon: id }),
       );
-      expect(container.querySelector("svg"), id).toBeInTheDocument();
+      const svg = container.querySelector("svg");
+      expect(svg, id).toBeInTheDocument();
+      expect(container.querySelector("filter, feGaussianBlur"), id).toBeNull();
       unmount();
     }
   });

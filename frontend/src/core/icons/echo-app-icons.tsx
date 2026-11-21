@@ -2,15 +2,19 @@ import { memo, useId, type ReactNode } from "react";
 import type { EchoGlassIconId } from "./echo-glass-icons";
 
 /**
- * Echo OS icon family — macOS 26 Tahoe squircles (`variant="square"`) and
- * tvOS 26 widescreen 3-layer parallax cards (`variant="tv"`, 5:3).
+ * Echo OS Original Liquid Glass Icon Suite (4K Pure-Vector Edition).
  *
- * Every icon is composed from closed sculptural contours (never double-stroked
- * center wires) arranged across three depth planes (`back`, `mid`, `front`):
- * - Dual-shadow ambient + contact elevation gives tactile Apple physicality.
- * - Clipped top-edge inner specular rims catch overhead studio light cleanly.
- * - On TV (`variant="tv"`), `.tv-layer-back`, `.tv-layer-mid`, and
- *   `.tv-layer-front` shift at distinct parallax depths as focus tilts.
+ * Design guarantees:
+ * 1. 100% original Echo OS iconography — zero Apple first-party icon clones
+ *    (no Safari compass, no Photos rainbow pinwheel, no App Store crossed "A",
+ *    no Shortcuts stacked diamonds, no 3-spoke Settings wheel, no Dynamic Island).
+ * 2. 100% pure hardware vector geometry (`<path>`, `<linearGradient>`,
+ *    `<radialGradient>`, `<clipPath>`) with ZERO SVG `<filter>` /
+ *    `<feGaussianBlur>` tags, ensuring infinite native 4K / 8K rasterization
+ *    sharpness at every DPI and Dock magnification factor without bitmap blur.
+ * 3. Supports `variant="square"` (`100x100`) for desktop surfaces and
+ *    `variant="tv"` (`160x96`, 5:3) with three independent parallax planes
+ *    (`.tv-layer-back`, `.tv-layer-mid`, `.tv-layer-front`).
  */
 
 type Stops = readonly [string, string] | readonly [string, string, string];
@@ -19,33 +23,32 @@ type Depth = "back" | "mid" | "front";
 interface ShapeLayer {
   d: string;
   depth?: Depth;
-  /** glass = pearl white glass; tint = colored glass with specular rim; flat = pure fill/stroke. */
+  /** glass = pearl white glass; tint = colored glass with top specular rim; flat = pure vector fill/stroke. */
   kind: "glass" | "tint" | "flat";
   colors?: Stops;
-  /** Optional stroke width (used only for flat technical hairlines/waves, never center-wired). */
   stroke?: number;
   opacity?: number;
   transform?: string;
-  glow?: boolean;
+  /** Pure-vector radial halo behind glowing elements: [cx, cy, r, hexColor]. */
+  halo?: readonly [number, number, number, string];
   evenodd?: boolean;
 }
 
 interface IconSpec {
-  /** Square background gradient (top -> mid -> bottom); omitted for freestanding Dock Trash. */
   bg?: Stops;
-  /** Optional richer/darker studio backdrop override specifically for 5:3 TV cards. */
   tvBg?: Stops;
-  /** Subtle ambient glow color in the center-bottom of the studio plate. */
   ambient?: string;
   layers: ShapeLayer[];
-  /** Optional wrapper class around a slice of layers (e.g. `.mac-trash-contents`). */
   group?: { from: number; to: number; className: string };
 }
 
-const PEARL_GLASS: Stops = ["#FFFFFF", "#F6F9FD", "#E2EAF5"];
+const PEARL_GLASS: Stops = ["#FFFFFF", "#F5F8FC", "#DEE6F2"];
 
 const circle = (cx: number, cy: number, r: number) =>
   `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+
+const ellipsePath = (cx: number, cy: number, rx: number, ry: number) =>
+  `M${cx - rx} ${cy}a${rx} ${ry} 0 1 0 ${2 * rx} 0a${rx} ${ry} 0 1 0 ${-2 * rx} 0Z`;
 
 const rr = (x: number, y: number, w: number, h: number, r: number) =>
   `M${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + h - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + h}H${x + r}A${r} ${r} 0 0 1 ${x} ${y + h - r}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z`;
@@ -53,7 +56,7 @@ const rr = (x: number, y: number, w: number, h: number, r: number) =>
 const ring = (cx: number, cy: number, rOuter: number, rInner: number) =>
   `${circle(cx, cy, rOuter)}${circle(cx, cy, rInner)}`;
 
-/** Exact closed rounded-capsule contour between (x1,y1) and (x2,y2) of radius r. */
+/** Closed rounded-capsule contour between (x1,y1) and (x2,y2) of radius r. */
 function capsule(
   x1: number,
   y1: number,
@@ -70,58 +73,38 @@ function capsule(
   return `M${f(x1 + nx)} ${f(y1 + ny)}L${f(x2 + nx)} ${f(y2 + ny)}A${f(r)} ${f(r)} 0 0 0 ${f(x2 - nx)} ${f(y2 - ny)}L${f(x1 - nx)} ${f(y1 - ny)}A${f(r)} ${f(r)} 0 0 0 ${f(x1 + nx)} ${f(y1 + ny)}Z`;
 }
 
-/** Exact isometric rounded diamond centered at (cx, cy) with half-diagonals rx, ry. */
-function diamond(
+/** Regular rounded polygon (e.g. hexagon bore / prism). */
+function regularPolygon(
   cx: number,
   cy: number,
-  rx: number,
-  ry: number,
-  cr: number,
+  r: number,
+  sides: number,
+  rotRad = -Math.PI / 2,
 ): string {
-  const len = Math.hypot(rx, ry);
-  const t = Math.min(0.42, cr / len);
-  const V: Array<[number, number]> = [
-    [cx, cy - ry],
-    [cx + rx, cy],
-    [cx, cy + ry],
-    [cx - rx, cy],
-  ];
-  const lerp = (
-    a: [number, number],
-    b: [number, number],
-    k: number,
-  ): [string, string] => [
-    (a[0] + (b[0] - a[0]) * k).toFixed(2),
-    (a[1] + (b[1] - a[1]) * k).toFixed(2),
-  ];
-  const segs: string[] = [];
-  for (let i = 0; i < 4; i += 1) {
-    const prev = V[(i + 3) % 4]!;
-    const cur = V[i]!;
-    const next = V[(i + 1) % 4]!;
-    const [sx, sy] = lerp(cur, prev, t);
-    const [ex, ey] = lerp(cur, next, t);
-    segs.push(
-      `${i === 0 ? "M" : "L"}${sx} ${sy}Q${cur[0]} ${cur[1]} ${ex} ${ey}`,
+  const pts: string[] = [];
+  for (let i = 0; i < sides; i += 1) {
+    const a = rotRad + (i * Math.PI * 2) / sides;
+    pts.push(
+      `${(cx + Math.cos(a) * r).toFixed(2)} ${(cy + Math.sin(a) * r).toFixed(2)}`,
     );
   }
-  return `${segs.join("")}Z`;
+  return `M${pts.join("L")}Z`;
 }
 
-/** Precision Apple Settings 10-tooth gear with 3 inner hub spokes (evenodd). */
-function settingsGearPath(cx: number, cy: number): string {
-  const teeth = 10;
-  const rOuter = 35.5;
-  const rRoot = 28.8;
+/** Original Echo hexagonal-bore 8-tooth precision gear (distinct from 3-spoke wheels). */
+function echoHexGearPath(cx: number, cy: number): string {
+  const teeth = 8;
+  const rOuter = 35;
+  const rRoot = 27.5;
   const step = (Math.PI * 2) / teeth;
   const pts: string[] = [];
   for (let i = 0; i < teeth; i += 1) {
     const a = i * step - Math.PI / 2;
     const seq: Array<[number, number]> = [
-      [a - step * 0.31, rRoot],
+      [a - step * 0.3, rRoot],
       [a - step * 0.17, rOuter],
       [a + step * 0.17, rOuter],
-      [a + step * 0.31, rRoot],
+      [a + step * 0.3, rRoot],
     ];
     for (const [ang, r] of seq) {
       pts.push(
@@ -129,81 +112,38 @@ function settingsGearPath(cx: number, cy: number): string {
       );
     }
   }
-  const outerContour = `M${pts.join("L")}Z`;
-  // Three rounded sector cutouts between r=11.5 and r=22.5 leave 3 radial spokes!
-  const cutouts: string[] = [];
-  const rIn = 11.8;
-  const rOut = 22.2;
-  for (let s = 0; s < 3; s += 1) {
-    const a1 = (s * Math.PI * 2) / 3 - Math.PI / 2 + 0.24;
-    const a2 = ((s + 1) * Math.PI * 2) / 3 - Math.PI / 2 - 0.24;
-    const x1o = (cx + Math.cos(a1) * rOut).toFixed(2);
-    const y1o = (cy + Math.sin(a1) * rOut).toFixed(2);
-    const x2o = (cx + Math.cos(a2) * rOut).toFixed(2);
-    const y2o = (cy + Math.sin(a2) * rOut).toFixed(2);
-    const x2i = (cx + Math.cos(a2) * rIn).toFixed(2);
-    const y2i = (cy + Math.sin(a2) * rIn).toFixed(2);
-    const x1i = (cx + Math.cos(a1) * rIn).toFixed(2);
-    const y1i = (cy + Math.sin(a1) * rIn).toFixed(2);
-    cutouts.push(
-      `M${x1o} ${y1o}A${rOut} ${rOut} 0 0 1 ${x2o} ${y2o}L${x2i} ${y2i}A${rIn} ${rIn} 0 0 0 ${x1i} ${y1i}Z`,
-    );
-  }
-  return `${outerContour}${cutouts.join("")}${circle(cx, cy, 5.2)}`;
+  return `M${pts.join("L")}Z${regularPolygon(cx, cy, 13.5, 6, 0)}`;
 }
 
-/** Closed stadium C-shell for the Echo brand mark (zero stroke artifacts). */
+/** Four-point Echo starlight emblem. */
+function star4(cx: number, cy: number, rOuter: number, rInner: number): string {
+  const f = (n: number) => n.toFixed(2);
+  return [
+    `M${f(cx)} ${f(cy - rOuter)}`,
+    `Q${f(cx + rInner)} ${f(cy - rInner)} ${f(cx + rOuter)} ${f(cy)}`,
+    `Q${f(cx + rInner)} ${f(cy + rInner)} ${f(cx)} ${f(cy + rOuter)}`,
+    `Q${f(cx - rInner)} ${f(cy + rInner)} ${f(cx - rOuter)} ${f(cy)}`,
+    `Q${f(cx - rInner)} ${f(cy - rInner)} ${f(cx)} ${f(cy - rOuter)}Z`,
+  ].join("");
+}
+
 const ECHO_C_SHELL =
   "M67.5 22.5a6.5 6.5 0 0 1 0 13H45.5a14.5 14.5 0 0 0 0 29h22a6.5 6.5 0 0 1 0 13H45.5a27.5 27.5 0 0 1 0-55Z";
 
-/** Closed rounded downward arrow for Downloads. */
 const DOWNLOAD_ARROW =
   "M45.5 20a4.5 4.5 0 0 1 9 0v26.2l8.3-8.3a4.5 4.5 0 0 1 6.4 6.4l-16 16a4.5 4.5 0 0 1-6.4 0l-16-16a4.5 4.5 0 0 1 6.4-6.4l8.3 8.3Z";
 
-/** Closed rounded tray U-bar for Downloads. */
 const DOWNLOAD_TRAY = rr(24, 68, 52, 8.5, 4.25);
 
-/** Closed loupe ring + angled handle for Search. */
 const SEARCH_LOUPE_RING = ring(44, 44, 24.5, 15.2);
-const SEARCH_HANDLE = capsule(58.5, 58.5, 76, 76, 5.2);
+const SEARCH_HANDLE = capsule(58.5, 58.5, 75.5, 75.5, 5);
 
-const COMPASS_TICKS = (() => {
-  const out: string[] = [];
-  for (let i = 0; i < 24; i += 1) {
-    const a = (i * Math.PI) / 12;
-    const r1 = 30.2;
-    const r2 = i % 6 === 0 ? 25 : 27.2;
-    out.push(
-      `M${(50 + Math.cos(a) * r1).toFixed(2)} ${(50 + Math.sin(a) * r1).toFixed(2)}L${(50 + Math.cos(a) * r2).toFixed(2)} ${(50 + Math.sin(a) * r2).toFixed(2)}`,
-    );
-  }
-  return out.join("");
-})();
+const HEX_GEAR = echoHexGearPath(50, 50);
 
-const PHOTO_PETALS: Array<Stops> = [
-  ["#FFB340", "#FF8800"],
-  ["#FFE352", "#F7B500"],
-  ["#76E284", "#28BD4E"],
-  ["#52DFD0", "#0FB3A2"],
-  ["#64BEFF", "#1677F0"],
-  ["#8D84FF", "#5442EB"],
-  ["#D982FF", "#A43CE3"],
-  ["#FF789B", "#EE3362"],
-];
-
-const LAUNCHPAD_TILES: Array<Stops> = [
-  ["#FF7575", "#EB3442"],
-  ["#FFB84D", "#F58200"],
-  ["#FFE054", "#F0B400"],
-  ["#68DF86", "#1EB04E"],
-  ["#5CD6FF", "#109EE0"],
-  ["#689EFF", "#245EF0"],
-  ["#9E82FF", "#643EEB"],
-  ["#FF7EC8", "#E03492"],
-  ["#BAC2CE", "#7E8899"],
-];
-
-const GEAR_PATH = settingsGearPath(50, 50);
+/** Isometric cube faces around (50, 50) with radius R for ECHO Hub. */
+const HUB_TOP_FACE = "M50 18L77.7 34L50 50L22.3 34Z";
+const HUB_LEFT_FACE = "M22.3 34L50 50V82L22.3 66Z";
+const HUB_RIGHT_FACE = "M77.7 34L50 50V82L77.7 66Z";
 
 const ICONS: Record<EchoGlassIconId, IconSpec> = {
   "echo-brand": {
@@ -211,187 +151,229 @@ const ICONS: Record<EchoGlassIconId, IconSpec> = {
     tvBg: ["#232E66", "#12183B", "#080C20"],
     ambient: "#38D6FF",
     layers: [
-      {
-        d: circle(66, 50, 22),
-        depth: "back",
-        kind: "flat",
-        colors: ["rgba(86,226,255,0.36)", "rgba(86,226,255,0)"],
-      },
       { d: ECHO_C_SHELL, depth: "mid", kind: "glass" },
       {
         d: circle(66.5, 50, 9.2),
         depth: "front",
         kind: "tint",
         colors: ["#EEFFFF", "#5CE1FF", "#0E8CE8"],
-        glow: true,
+        halo: [66.5, 50, 22, "#4CE2FF"],
       },
     ],
   },
 
   folder: {
-    bg: ["#FFFFFF", "#F1F6FC", "#DCE7F5"],
-    tvBg: ["#EBF4FF", "#CFE3FA", "#ADCBEF"],
-    ambient: "#4DA6FF",
+    bg: ["#5AC4FF", "#1F7EF2", "#0D52C4"],
+    tvBg: ["#3E9CF5", "#1964D6", "#0B3280"],
+    ambient: "#85E3FF",
     layers: [
       {
         d: "M16 30a7 7 0 0 1 7-7h16.5a7 7 0 0 1 5.4 2.6l3.4 4.2H77a7 7 0 0 1 7 7V68a7 7 0 0 1-7 7H23a7 7 0 0 1-7-7Z",
         depth: "mid",
         kind: "tint",
-        colors: ["#47AEFF", "#1D7DF2", "#0E5AC9"],
+        colors: ["rgba(255,255,255,0.62)", "rgba(210,236,255,0.38)"],
       },
       {
-        d: rr(21, 31.5, 58, 16, 4.5),
+        d: rr(21.5, 31.5, 57, 15, 4),
         depth: "mid",
-        kind: "glass",
+        kind: "tint",
+        colors: ["#E0F3FF", "#AED8FF"],
       },
       {
         d: rr(15.5, 37.5, 69, 40.5, 8.5),
         depth: "front",
-        kind: "tint",
-        colors: ["#96E2FF", "#46B0FF", "#1B82F2"],
+        kind: "glass",
       },
       {
-        d: rr(17, 38.5, 66, 3.2, 1.6),
+        d: rr(37, 54.5, 26, 4.2, 2.1),
         depth: "front",
         kind: "flat",
-        colors: ["rgba(255,255,255,0.75)", "rgba(255,255,255,0.15)"],
+        colors: ["#52AEFF", "#237DF2"],
       },
     ],
   },
 
   grid: {
-    bg: ["#FFFFFF", "#F3F6FA", "#DFE5EE"],
-    tvBg: ["#F7FAFF", "#E5ECF7", "#CDD8EA"],
-    layers: LAUNCHPAD_TILES.map((colors, i) => ({
-      d: rr(18 + (i % 3) * 23, 18 + Math.floor(i / 3) * 23, 18, 18, 5.2),
-      depth: (i % 2 === 0 ? "front" : "mid") as Depth,
-      kind: "tint" as const,
-      colors,
-    })),
+    // Original Echo 2x2 Bento Glass Grid (3 pearl tiles + 1 tilted cyan active tile)
+    bg: ["#3D6AE0", "#21409E", "#102059"],
+    tvBg: ["#2E53BA", "#19317A", "#0C1842"],
+    ambient: "#4EE2FF",
+    layers: [
+      { d: rr(20, 20, 26, 26, 7.5), depth: "mid", kind: "glass" },
+      { d: rr(20, 54, 26, 26, 7.5), depth: "front", kind: "glass" },
+      {
+        d: rr(54, 54, 26, 26, 7.5),
+        depth: "mid",
+        kind: "glass",
+        opacity: 0.88,
+      },
+      {
+        d: rr(54, 20, 26, 26, 7.5),
+        depth: "front",
+        kind: "tint",
+        colors: ["#C8FCFF", "#4AD8FF", "#1492F0"],
+        transform: "rotate(12 67 33)",
+        halo: [67, 33, 22, "#4CE2FF"],
+      },
+    ],
   },
 
   bag: {
-    bg: ["#5CC9FF", "#1E80F5", "#0B53CC"],
-    ambient: "#7BE0FF",
+    // Original Echo Hub: Isometric 3D faceted glass prism + glowing cyan core
+    bg: ["#3CC2FF", "#1E68EB", "#122B8A"],
+    ambient: "#68E8FF",
     layers: [
-      // Authentic App Store / Hub interlocking rounded glass triad ("A")
       {
-        d: capsule(23, 60, 77, 60, 5),
+        d: HUB_LEFT_FACE,
         depth: "mid",
-        kind: "glass",
+        kind: "tint",
+        colors: ["#DCEBFF", "#A6C8FA"],
       },
       {
-        d: capsule(53.5, 22, 26, 71, 5),
+        d: HUB_RIGHT_FACE,
+        depth: "mid",
+        kind: "tint",
+        colors: ["#B4D4FF", "#7AA8F5"],
+      },
+      {
+        d: HUB_TOP_FACE,
         depth: "front",
         kind: "glass",
       },
       {
-        d: capsule(46.5, 22, 74, 71, 5),
+        d: circle(50, 50, 9.5),
         depth: "front",
-        kind: "glass",
+        kind: "tint",
+        colors: ["#F2FFFF", "#5CE6FF", "#0E8CE8"],
+        halo: [50, 50, 22, "#5CE6FF"],
       },
     ],
   },
 
   globe: {
-    bg: ["#FFFFFF", "#F2F5FA", "#DCE3EE"],
+    // Original Echo AI Browser: Deep ocean aurora + meridian glass globe + tilted orbital light ring
+    bg: ["#1AD2E6", "#186AE8", "#0E297E"],
+    ambient: "#4AF2EA",
     layers: [
       {
-        d: circle(50, 50, 34.5),
+        d: circle(50, 50, 25.5),
         depth: "mid",
         kind: "tint",
-        colors: ["#66D8FF", "#1A86FA", "#0957D0"],
+        colors: [
+          "rgba(255,255,255,0.92)",
+          "rgba(210,242,255,0.72)",
+          "rgba(148,212,255,0.82)",
+        ],
       },
+      // Globe meridian & latitude glass curves
       {
-        d: COMPASS_TICKS,
+        d: ellipsePath(50, 50, 12, 25),
         depth: "mid",
         kind: "flat",
-        colors: ["#FFFFFF", "#E3F1FF"],
-        stroke: 1.5,
-        opacity: 0.88,
+        colors: ["#1B72EB", "#0E4CB5"],
+        stroke: 2.3,
+        opacity: 0.48,
       },
       {
-        d: "M54.4 54.4L45.6 45.6L71.5 28.5Z",
-        depth: "front",
-        kind: "tint",
-        colors: ["#FF786C", "#E62317"],
+        d: "M25.5 50H74.5",
+        depth: "mid",
+        kind: "flat",
+        colors: ["#1B72EB", "#0E4CB5"],
+        stroke: 2.3,
+        opacity: 0.42,
       },
+      // Sweeping tilted orbital ring around the globe
       {
-        d: "M45.6 45.6L54.4 54.4L28.5 71.5Z",
-        depth: "front",
-        kind: "glass",
-      },
-      {
-        d: circle(50, 50, 3.2),
+        d: "M16 57.5A37 13.5 -24 1 0 84 42.5A37 13.5 -24 1 0 16 57.5Z",
         depth: "front",
         kind: "flat",
-        colors: ["#FFFFFF", "#CBD5E1"],
+        colors: ["#FFFFFF", "#7CEEFF"],
+        stroke: 4.2,
+      },
+      // Starlight AI node on orbit
+      {
+        d: circle(75, 36.5, 5.2),
+        depth: "front",
+        kind: "tint",
+        colors: ["#FFFFFF", "#7EF4FF", "#1BB8F5"],
+        halo: [75, 36.5, 13, "#7EF4FF"],
       },
     ],
   },
 
   flower: {
-    bg: ["#FFFFFF", "#F3F6FA", "#E0E6EF"],
+    // Original Echo Photos: Two fanned Liquid Glass gallery frames with golden sun & alpine peaks
+    bg: ["#FFB457", "#F0587E", "#6538D9"],
+    ambient: "#FFD27D",
     layers: [
-      ...PHOTO_PETALS.map((colors, i) => ({
-        d: rr(42.8, 15.5, 14.4, 30.5, 7.2),
-        depth: (i % 2 === 0 ? "front" : "mid") as Depth,
-        kind: "tint" as const,
-        colors,
-        opacity: 0.85,
-        transform: `rotate(${i * 45} 50 50)`,
-      })),
+      // Back tilted frosted glass photo frame
       {
-        d: circle(50, 50, 5.2),
+        d: rr(21, 21, 56, 56, 9.5),
+        depth: "mid",
+        kind: "tint",
+        colors: ["rgba(255,255,255,0.58)", "rgba(240,232,255,0.3)"],
+        transform: "rotate(-10 49 49)",
+      },
+      // Front crisp pearl-framed gallery card
+      {
+        d: rr(22, 22, 58, 58, 10),
         depth: "front",
-        kind: "flat",
-        colors: ["#FFFFFF", "#F1F5F9"],
-        opacity: 0.92,
+        kind: "glass",
+        transform: "rotate(3 51 51)",
+      },
+      // Inner scenic canvas
+      {
+        d: rr(26.5, 26.5, 49, 49, 6.8),
+        depth: "front",
+        kind: "tint",
+        colors: ["#FFE29E", "#FF9472", "#5D54E0"],
+        transform: "rotate(3 51 51)",
+      },
+      {
+        d: circle(61, 38, 6.2),
+        depth: "front",
+        kind: "tint",
+        colors: ["#FFFFE0", "#FFD44D"],
+        transform: "rotate(3 51 51)",
+      },
+      {
+        d: "M26.5 64L42 48.5l13 12 9-8.5 11.5 11.5v5.2a6.8 6.8 0 0 1-6.8 6.8H33.3a6.8 6.8 0 0 1-6.8-6.8Z",
+        depth: "front",
+        kind: "tint",
+        colors: ["#38BDF8", "#1D4ED8"],
+        transform: "rotate(3 51 51)",
       },
     ],
   },
 
   phone: {
-    // Authentic macOS Sequoia / Tahoe iPhone Mirroring icon!
-    bg: ["#FFFFFF", "#EFF4FB", "#DAE4F2"],
-    ambient: "#688BFF",
+    // Original Echo Screen Cast: Recessed backdrop screen + borderless handheld glass slab (no Dynamic Island)
+    bg: ["#3AD4F2", "#1F6EEB", "#13328F"],
+    ambient: "#72F2FF",
     layers: [
       {
-        d: ring(50, 50, 37, 35.2),
-        depth: "back",
-        kind: "flat",
-        colors: ["rgba(76,126,245,0.22)", "rgba(76,126,245,0.06)"],
-        evenodd: true,
-      },
-      {
-        d: rr(28.5, 14, 43, 72, 10.5),
+        d: rr(18, 22, 48, 36, 7),
         depth: "mid",
         kind: "tint",
-        colors: ["#38404E", "#1D222B", "#101318"],
+        colors: ["rgba(255,255,255,0.42)", "rgba(186,230,255,0.18)"],
       },
       {
-        d: rr(32, 17.5, 36, 65, 7.5),
+        d: rr(42, 20, 38, 62, 9),
+        depth: "front",
+        kind: "glass",
+      },
+      {
+        d: rr(46, 25, 30, 50, 5.5),
         depth: "front",
         kind: "tint",
-        colors: ["#6CE5FF", "#5B7CFA", "#EC5FA9"],
+        colors: ["#5CE6FF", "#267BF5", "#1C3FAA"],
       },
       {
-        d: "M32 58C40 49 52 63 68 50v25a7.5 7.5 0 0 1-7.5 7.5h-21A7.5 7.5 0 0 1 32 75Z",
+        d: "M53 56a12 12 0 0 1 16 0M57 62a6 6 0 0 1 8 0",
         depth: "front",
         kind: "flat",
-        colors: ["rgba(255,255,255,0.42)", "rgba(30,58,138,0.35)"],
-      },
-      {
-        d: rr(43.5, 20.5, 13, 3.6, 1.8),
-        depth: "front",
-        kind: "flat",
-        colors: ["#0F1319", "#0F1319"],
-      },
-      {
-        d: rr(42, 78, 16, 2, 1),
-        depth: "front",
-        kind: "flat",
-        colors: ["rgba(255,255,255,0.8)", "rgba(255,255,255,0.8)"],
+        colors: ["#FFFFFF", "#BAF6FF"],
+        stroke: 3,
       },
     ],
   },
@@ -427,44 +409,39 @@ const ICONS: Record<EchoGlassIconId, IconSpec> = {
         d: `${rr(39, 29.9, 29, 3.2, 1.6)}${rr(39, 48.9, 29, 3.2, 1.6)}${rr(39, 67.9, 29, 3.2, 1.6)}`,
         depth: "front",
         kind: "flat",
-        colors: ["rgba(255,255,255,0.85)", "rgba(255,255,255,0.65)"],
+        colors: ["rgba(255,255,255,0.88)", "rgba(255,255,255,0.68)"],
       },
     ],
   },
 
   checklist: {
-    bg: ["#FFFFFF", "#F2F5FA", "#DEE4EE"],
+    // Original Echo Task Space: Emerald-teal squircle + pearl task card + bold check & progress bars
+    bg: ["#3CE3B8", "#109E90", "#085259"],
+    ambient: "#85FFDF",
     layers: [
       {
-        d: circle(29.5, 30, 7.5),
-        depth: "front",
-        kind: "tint",
-        colors: ["#5AAEFF", "#0C72F2"],
+        d: rr(21, 18, 58, 64, 11),
+        depth: "mid",
+        kind: "glass",
       },
       {
-        d: circle(29.5, 50, 7.5),
+        d: circle(36, 40, 8.5),
         depth: "front",
         kind: "tint",
-        colors: ["#FFBC47", "#F28500"],
+        colors: ["#3CE3B8", "#0E9688"],
       },
       {
-        d: circle(29.5, 70, 7.5),
-        depth: "front",
-        kind: "tint",
-        colors: ["#5EE088", "#1DB552"],
-      },
-      {
-        d: "M26.2 30.2l2.3 2.3 4.5-4.7M26.2 50.2l2.3 2.3 4.5-4.7M26.2 70.2l2.3 2.3 4.5-4.7",
+        d: "M32.2 40.2l2.6 2.6 5.2-5.4",
         depth: "front",
         kind: "flat",
         colors: ["#FFFFFF", "#FFFFFF"],
-        stroke: 2.3,
+        stroke: 2.6,
       },
       {
-        d: `${rr(43.5, 27, 36.5, 6, 3)}${rr(43.5, 47, 30, 6, 3)}${rr(43.5, 67, 33.5, 6, 3)}`,
-        depth: "mid",
+        d: `${rr(49, 37, 21, 6, 3)}${rr(28, 56, 42, 6, 3)}${rr(28, 67, 28, 6, 3)}`,
+        depth: "front",
         kind: "tint",
-        colors: ["#CFD6E2", "#B2BCCB"],
+        colors: ["#94D8D2", "#5EB5AE"],
       },
     ],
   },
@@ -494,7 +471,7 @@ const ICONS: Record<EchoGlassIconId, IconSpec> = {
   },
 
   pulse: {
-    bg: ["#323741", "#181B21", "#0B0D10"],
+    bg: ["#2E3542", "#171B22", "#0B0D12"],
     ambient: "#28DF88",
     layers: [
       {
@@ -511,27 +488,29 @@ const ICONS: Record<EchoGlassIconId, IconSpec> = {
         kind: "flat",
         colors: ["#A8FFD2", "#2AE088", "#10B566"],
         stroke: 5.5,
-        glow: true,
+        halo: [50, 50, 32, "#2AE088"],
       },
     ],
   },
 
   gear: {
-    bg: ["#F5F7FA", "#D6DCE5", "#ABB3C0"],
-    tvBg: ["#EEF2F7", "#CFD7E3", "#A4AEBE"],
+    // Original Echo Hexagonal-Core Precision Gear on dark slate titanium (no 3-spoke car wheel)
+    bg: ["#525E73", "#2B3445", "#151A24"],
+    tvBg: ["#465268", "#252D3D", "#121721"],
+    ambient: "#7CC4FF",
     layers: [
       {
-        d: circle(50, 50, 31),
+        d: HEX_GEAR,
         depth: "mid",
-        kind: "tint",
-        colors: ["#323844", "#1C2028"],
+        kind: "glass",
+        evenodd: true,
       },
       {
-        d: GEAR_PATH,
+        d: circle(50, 50, 6.2),
         depth: "front",
         kind: "tint",
-        colors: ["#FFFFFF", "#D8DEE8", "#9DA6B6"],
-        evenodd: true,
+        colors: ["#B8F4FF", "#46B8FF", "#1678E8"],
+        halo: [50, 50, 16, "#46B8FF"],
       },
     ],
   },
@@ -548,20 +527,26 @@ const ICONS: Record<EchoGlassIconId, IconSpec> = {
   trash: {
     layers: [
       {
+        d: ellipsePath(50, 87.5, 22, 4),
+        depth: "back",
+        kind: "flat",
+        colors: ["rgba(9,20,40,0.26)", "rgba(9,20,40,0.08)"],
+      },
+      {
         d: "M27 29.5h46L68.4 82a5.2 5.2 0 0 1-5.2 4.8H36.8A5.2 5.2 0 0 1 31.6 82Z",
         depth: "mid",
         kind: "tint",
         colors: [
-          "rgba(248,251,255,0.95)",
-          "rgba(222,230,242,0.88)",
-          "rgba(188,200,218,0.92)",
+          "rgba(248,251,255,0.96)",
+          "rgba(220,229,242,0.9)",
+          "rgba(184,197,216,0.94)",
         ],
       },
       {
         d: "M39.5 38l1.5 40.5M50 38v40.5M60.5 38L59 78.5",
         depth: "front",
         kind: "flat",
-        colors: ["#8F9DB2", "#75859C"],
+        colors: ["#8A99B0", "#708199"],
         stroke: 2.3,
         opacity: 0.72,
       },
@@ -570,7 +555,7 @@ const ICONS: Record<EchoGlassIconId, IconSpec> = {
         d: rr(41.5, 17, 17, 5.8, 2.9),
         depth: "front",
         kind: "tint",
-        colors: ["#EDF2F8", "#B5C1D2"],
+        colors: ["#EDF2F8", "#B2BFD2"],
       },
     ],
   },
@@ -597,20 +582,26 @@ const ICONS: Record<EchoGlassIconId, IconSpec> = {
         transform: "rotate(22 61 28)",
       },
       {
+        d: ellipsePath(50, 87.5, 22, 4),
+        depth: "back",
+        kind: "flat",
+        colors: ["rgba(9,20,40,0.26)", "rgba(9,20,40,0.08)"],
+      },
+      {
         d: "M27 32h46l-4.4 50a5.2 5.2 0 0 1-5.2 4.8H36.6a5.2 5.2 0 0 1-5.2-4.8Z",
         depth: "front",
         kind: "tint",
         colors: [
-          "rgba(248,251,255,0.95)",
-          "rgba(222,230,242,0.88)",
-          "rgba(188,200,218,0.92)",
+          "rgba(248,251,255,0.96)",
+          "rgba(220,229,242,0.9)",
+          "rgba(184,197,216,0.94)",
         ],
       },
       {
         d: "M39.5 40.5L41 78.5M50 40.5v38M60.5 40.5L59 78.5",
         depth: "front",
         kind: "flat",
-        colors: ["#8F9DB2", "#75859C"],
+        colors: ["#8A99B0", "#708199"],
         stroke: 2.3,
         opacity: 0.72,
       },
@@ -628,14 +619,14 @@ const ICONS: Record<EchoGlassIconId, IconSpec> = {
         d: ring(50, 50, 39, 37.5),
         depth: "back",
         kind: "flat",
-        colors: ["rgba(255,255,255,0.2)", "rgba(255,255,255,0.04)"],
+        colors: ["rgba(255,255,255,0.22)", "rgba(255,255,255,0.04)"],
         evenodd: true,
       },
       {
         d: circle(50, 50, 29.5),
         depth: "mid",
         kind: "tint",
-        colors: ["rgba(255,255,255,0.28)", "rgba(255,255,255,0.1)"],
+        colors: ["rgba(255,255,255,0.3)", "rgba(255,255,255,0.12)"],
       },
       {
         d: "M42 34.5c0-3.1 3.4-5 6-3.3l22.2 15.5c2.4 1.6 2.4 5 0 6.6L48 68.8c-2.6 1.7-6-.2-6-3.3Z",
@@ -646,77 +637,64 @@ const ICONS: Record<EchoGlassIconId, IconSpec> = {
   },
 
   book: {
-    bg: ["#FFC95C", "#FF9316", "#D95600"],
-    tvBg: ["#FFC14D", "#F2830D", "#B84300"],
-    ambient: "#FFE299",
+    // Original Echo Knowledge Base: Deep lagoon-teal + open glass codex + rising Echo star
+    bg: ["#32DFC6", "#0E9A94", "#075059"],
+    tvBg: ["#26C8B4", "#0C807E", "#063C47"],
+    ambient: "#8CFCEB",
     layers: [
-      // Hardcover spine & lower page stack
       {
-        d: rr(16, 28, 68, 50, 6.5),
+        d: "M17.5 34c10.5-2.2 22-.8 31 4.6v39c-9-5-20.5-6.2-31-4.2Z",
         depth: "mid",
         kind: "tint",
-        colors: ["#B54200", "#7D2B00"],
-        opacity: 0.55,
+        colors: ["#FFFFFF", "#E6F7F5", "#C7EAE6"],
       },
       {
-        d: "M18.5 31c10-2.2 21.8-.8 30.5 4.6v39.8c-8.7-5-20.5-6.2-30.5-4.2Z",
-        depth: "front",
-        kind: "tint",
-        colors: ["#FFFFFF", "#EDF2F8", "#D8E1EE"],
-      },
-      {
-        d: "M81.5 31c-10-2.2-21.8-.8-30.5 4.6v39.8c8.7-5 20.5-6.2 30.5-4.2Z",
+        d: "M82.5 34c-10.5-2.2-22-.8-31 4.6v39c9-5 20.5-6.2 31-4.2Z",
         depth: "front",
         kind: "glass",
       },
       {
-        d: "M63 30.2h6.5v22l-3.25-2.6-3.25 2.6Z",
+        d: star4(50, 24.5, 9.5, 2.4),
         depth: "front",
         kind: "tint",
-        colors: ["#FF6B6B", "#D92338"],
+        colors: ["#FFFFFF", "#9EFFF2"],
+        halo: [50, 24.5, 16, "#8CFCEB"],
       },
     ],
   },
 
   monitor: {
-    bg: ["#F5F7FA", "#DCE2EC", "#B8C2D1"],
-    tvBg: ["#EEF3F9", "#CFD8E6", "#A6B3C6"],
+    bg: ["#2B3954", "#182236", "#0C1220"],
+    tvBg: ["#26344F", "#151E30", "#0A0F1A"],
+    ambient: "#45B8FF",
     layers: [
       {
         d: "M43 66h14l3 10.5H40Z",
         depth: "mid",
         kind: "tint",
-        colors: ["#B8C1CE", "#8993A2"],
+        colors: ["#9AA8BE", "#69778F"],
       },
       {
         d: rr(31, 75, 38, 5, 2.5),
         depth: "mid",
-        kind: "tint",
-        colors: ["#D2D9E3", "#98A2B2"],
+        kind: "glass",
       },
       {
-        d: rr(13.5, 18.5, 73, 49.5, 7.5),
+        d: rr(14, 18.5, 72, 49.5, 7.5),
+        depth: "front",
+        kind: "glass",
+      },
+      {
+        d: rr(18, 22.5, 64, 41.5, 4.5),
         depth: "front",
         kind: "tint",
-        colors: ["#323946", "#151920"],
+        colors: ["#5CE0FF", "#1E84F5", "#1242AB"],
       },
       {
-        d: rr(17, 22, 66, 41.5, 4.2),
-        depth: "front",
-        kind: "tint",
-        colors: ["#6FE0FF", "#228DFF", "#1254C7"],
-      },
-      {
-        d: "M17 51c14-10 28 6 45-6 8-5.5 15-4 21-1v19.5H17Z",
+        d: "M18 51c14-10 28 6 44-6 8-5.5 14-4 20-1v20H18Z",
         depth: "front",
         kind: "flat",
         colors: ["rgba(156,246,255,0.68)", "rgba(20,184,166,0.55)"],
-      },
-      {
-        d: "M17 22h36L35 63.5H17Z",
-        depth: "front",
-        kind: "flat",
-        colors: ["rgba(255,255,255,0.18)", "rgba(255,255,255,0)"],
       },
     ],
   },
@@ -730,14 +708,14 @@ const ICONS: Record<EchoGlassIconId, IconSpec> = {
         d: ring(44, 44, 34, 32.5),
         depth: "back",
         kind: "flat",
-        colors: ["rgba(255,255,255,0.18)", "rgba(255,255,255,0.03)"],
+        colors: ["rgba(255,255,255,0.2)", "rgba(255,255,255,0.04)"],
         evenodd: true,
       },
       {
         d: circle(44, 44, 19.5),
         depth: "mid",
         kind: "tint",
-        colors: ["rgba(255,255,255,0.32)", "rgba(186,236,255,0.12)"],
+        colors: ["rgba(255,255,255,0.34)", "rgba(186,236,255,0.14)"],
       },
       {
         d: SEARCH_HANDLE,
@@ -754,29 +732,23 @@ const ICONS: Record<EchoGlassIconId, IconSpec> = {
   },
 
   "play-file": {
-    bg: ["#62BEFF", "#2374F0", "#0E44AD"],
-    tvBg: ["#3E9CF7", "#1958C9", "#0A286E"],
+    bg: ["#58BAFF", "#216EEB", "#0E3EA3"],
+    tvBg: ["#3A98F5", "#1756C4", "#0A2668"],
     ambient: "#72D4FF",
     layers: [
       {
-        d: "M31 15h24l18 18v46a6.5 6.5 0 0 1-6.5 6.5h-35A6.5 6.5 0 0 1 25 79V21.5A6.5 6.5 0 0 1 31 15Z",
+        d: rr(17, 23, 66, 54, 10),
         depth: "mid",
         kind: "glass",
       },
       {
-        d: "M55 15v12.5a5.5 5.5 0 0 0 5.5 5.5H73Z",
-        depth: "mid",
-        kind: "tint",
-        colors: ["#D6E8FF", "#9EC5FF"],
-      },
-      {
-        d: circle(49, 55, 13.5),
+        d: circle(50, 50, 14.5),
         depth: "front",
         kind: "tint",
-        colors: ["#4BA6FF", "#1662E6"],
+        colors: ["#4BA6FF", "#1660E6"],
       },
       {
-        d: "M45.5 49.2c0-1.4 1.6-2.2 2.8-1.4l8.6 5.8c1.1.7 1.1 2.1 0 2.8l-8.6 5.8c-1.2.8-2.8 0-2.8-1.4Z",
+        d: "M46.2 43.8c0-1.5 1.7-2.4 3-1.5l9.4 6.2c1.2.8 1.2 2.2 0 3l-9.4 6.2c-1.3.9-3 0-3-1.5Z",
         depth: "front",
         kind: "glass",
       },
@@ -785,33 +757,34 @@ const ICONS: Record<EchoGlassIconId, IconSpec> = {
 
   picture: {
     bg: ["#FFFFFF", "#F1F5FA", "#DCE3EE"],
-    tvBg: ["#F7FAFF", "#E4ECF7", "#CBD7E8"],
+    tvBg: ["#2B3A59", "#18233B", "#0C1324"],
+    ambient: "#64C8FF",
     layers: [
       {
-        d: rr(14, 18, 72, 64, 10),
+        d: rr(14, 19, 72, 62, 10),
         depth: "mid",
         kind: "glass",
       },
       {
-        d: rr(18, 22, 64, 56, 7),
+        d: rr(18.5, 23.5, 63, 53, 7),
         depth: "mid",
         kind: "tint",
         colors: ["#5BC4FF", "#A8E4FF", "#FFE0A8"],
       },
       {
-        d: circle(63.5, 35.5, 6.8),
+        d: circle(63, 36, 6.5),
         depth: "front",
         kind: "tint",
         colors: ["#FFF9C8", "#FFD24C"],
       },
       {
-        d: "M18 65l20-20 16 15 11-10 17 16v5a7 7 0 0 1-7 7H25a7 7 0 0 1-7-7Z",
+        d: "M18.5 64l19.5-19.5 15.5 14.5 11-10 17 15.5v5a7 7 0 0 1-7 7h-49a7 7 0 0 1-7-7Z",
         depth: "front",
         kind: "tint",
         colors: ["#3E9BFF", "#1560D4"],
       },
       {
-        d: "M18 69l18-16 20 17 26-10v11a7 7 0 0 1-7 7H25a7 7 0 0 1-7-7Z",
+        d: "M18.5 68.5l17.5-15.5 19.5 16.5 26-10v10a7 7 0 0 1-7 7h-49a7 7 0 0 1-7-7Z",
         depth: "front",
         kind: "tint",
         colors: ["#2ED4C4", "#0E8F8C"],
@@ -849,23 +822,25 @@ const ICONS: Record<EchoGlassIconId, IconSpec> = {
   },
 
   puzzle: {
-    // Apple Shortcuts / Extensions style centered overlapping Liquid Glass diamonds!
-    bg: ["#8F72FF", "#5737E6", "#2E169E"],
-    tvBg: ["#6445DC", "#3A20A3", "#190C59"],
-    ambient: "#FF6E9C",
+    // Original Echo Modular Plugin: Left pearl socket module + right cyan plug module snapping together
+    bg: ["#8566FF", "#4E2FD9", "#241278"],
+    tvBg: ["#6244DB", "#381FA1", "#180C54"],
+    ambient: "#5EE6FF",
     layers: [
+      // Left pearl base module with circular socket cutout (evenodd)
       {
-        d: diamond(50, 58.5, 31, 20.5, 7.5),
+        d: `${rr(15, 25, 34, 50, 9)}${circle(49, 50, 8.5)}`,
         depth: "mid",
-        kind: "tint",
-        colors: ["#FF85A8", "#F23B70", "#C4164E"],
+        kind: "glass",
+        evenodd: true,
       },
+      // Right glowing cyan plugin module with matching circular tenon tab
       {
-        d: diamond(50, 41.5, 31, 20.5, 7.5),
+        d: `M55 34a9 9 0 0 1 9-9h15a9 9 0 0 1 9 9v32a9 9 0 0 1-9 9H64a9 9 0 0 1-9-9v-7.5a8 8 0 1 1 0-15Z`,
         depth: "front",
         kind: "tint",
-        colors: ["#C4FAFF", "#47C8FF", "#167EEB"],
-        opacity: 0.88,
+        colors: ["#CAFCFF", "#4AD6FF", "#1685F0"],
+        halo: [66, 50, 24, "#5EE6FF"],
       },
     ],
   },
@@ -879,9 +854,8 @@ const ICONS: Record<EchoGlassIconId, IconSpec> = {
         depth: "mid",
         kind: "glass",
       },
-      // Precision 4-point Apple Intelligence / Echo star inside bubble
       {
-        d: "M50 29.5C51.6 38.4 54.6 41.4 63.5 43C54.6 44.6 51.6 47.6 50 56.5C48.4 47.6 45.4 44.6 36.5 43C45.4 41.4 48.4 38.4 50 29.5Z",
+        d: star4(50, 43, 13.5, 3.4),
         depth: "front",
         kind: "tint",
         colors: ["#55D6FF", "#4E54F5", "#7B3FE8"],
@@ -890,39 +864,33 @@ const ICONS: Record<EchoGlassIconId, IconSpec> = {
   },
 
   drive: {
-    // Machined aluminum external SSD / Macintosh HD
-    bg: ["#587396", "#314563", "#192538"],
+    bg: ["#4E6B8F", "#2B3F5B", "#162133"],
     ambient: "#45E696",
     layers: [
       {
         d: rr(21, 17, 58, 66, 11),
         depth: "mid",
-        kind: "tint",
-        colors: ["#F8FAFC", "#D5DEE9", "#A3B0C2"],
-      },
-      {
-        d: circle(50, 44, 16),
-        depth: "front",
-        kind: "tint",
-        colors: ["#354152", "#1C232E"],
-      },
-      {
-        d: circle(50, 44, 5.5),
-        depth: "front",
         kind: "glass",
+      },
+      {
+        d: ring(50, 44, 16.5, 6.5),
+        depth: "front",
+        kind: "tint",
+        colors: ["#4C5E78", "#273345"],
+        evenodd: true,
       },
       {
         d: rr(29, 70, 28, 3.6, 1.8),
         depth: "front",
         kind: "flat",
-        colors: ["#7F8EA3", "#64748B"],
+        colors: ["#8A9BB2", "#687A94"],
       },
       {
         d: circle(67, 71.8, 2.8),
         depth: "front",
         kind: "flat",
         colors: ["#7CFFB8", "#1ED66C"],
-        glow: true,
+        halo: [67, 71.8, 8, "#34E88A"],
       },
     ],
   },
@@ -931,28 +899,26 @@ const ICONS: Record<EchoGlassIconId, IconSpec> = {
     bg: ["#4CE3CF", "#14A89E", "#086B6B"],
     layers: [
       {
-        d: rr(14, 24, 52, 35, 5.5),
+        d: rr(14, 24, 52, 35, 6),
         depth: "mid",
         kind: "glass",
       },
       {
-        d: rr(17.5, 27.5, 45, 28, 3),
+        d: rr(18, 28, 44, 27, 3.2),
         depth: "mid",
         kind: "tint",
-        colors: ["#7CF5E6", "#169C96"],
-      },
-      { d: "M9 60.5h62l-3.5 4.5h-55Z", depth: "mid", kind: "glass" },
-      {
-        d: rr(61, 34, 24, 43, 6),
-        depth: "front",
-        kind: "tint",
-        colors: ["#2C3542", "#141920"],
+        colors: ["#7CF5E6", "#149690"],
       },
       {
-        d: rr(64, 37.5, 18, 36, 3.5),
+        d: rr(59, 35, 25, 42, 6.5),
+        depth: "front",
+        kind: "glass",
+      },
+      {
+        d: rr(63, 39.5, 17, 33, 3.5),
         depth: "front",
         kind: "tint",
-        colors: ["#9AF8FF", "#2FB8F5"],
+        colors: ["#9AF8FF", "#1E9CE8"],
       },
     ],
   },
@@ -1021,7 +987,6 @@ const ICONS: Record<EchoGlassIconId, IconSpec> = {
         kind: "flat",
         colors: ["#AAFFD2", "#32DE8B"],
         stroke: 5.2,
-        glow: true,
       },
     ],
   },
@@ -1140,7 +1105,6 @@ function gradientStops(stops: Stops) {
 
 export interface EchoAppIconProps {
   icon: EchoGlassIconId;
-  /** `square` (100x100) for desktop surfaces; `tv` (160x96, 5:3) with 3-layer parallax groups. */
   variant?: "square" | "tv";
   className?: string;
 }
@@ -1157,9 +1121,6 @@ export const EchoAppIcon = memo(function EchoAppIcon({
   const vbH = isTV ? 96 : 100;
   const bgStops = (isTV && spec.tvBg) || spec.bg;
 
-  const fSoft = `${uid}-s1`;
-  const fTight = `${uid}-s2`;
-  const fGlow = `${uid}-gl`;
   const rimLight = `${uid}-rl`;
   const rimEdge = `${uid}-re`;
 
@@ -1167,6 +1128,7 @@ export const EchoAppIcon = memo(function EchoAppIcon({
     const id = `${uid}-l${i}`;
     const body = `${id}-g`;
     const clip = `${id}-c`;
+    const haloId = `${id}-h`;
     const stops = layer.colors ?? PEARL_GLASS;
     const glassy = layer.kind !== "flat";
     const isStroke = layer.stroke !== undefined;
@@ -1205,32 +1167,38 @@ export const EchoAppIcon = memo(function EchoAppIcon({
               <use href={`#${id}`} />
             </clipPath>
           )}
+          {layer.halo && (
+            <radialGradient id={haloId} cx="0.5" cy="0.5" r="0.5">
+              <stop offset="0%" stopColor={layer.halo[3]} stopOpacity="0.48" />
+              <stop offset="55%" stopColor={layer.halo[3]} stopOpacity="0.14" />
+              <stop offset="100%" stopColor={layer.halo[3]} stopOpacity="0" />
+            </radialGradient>
+          )}
         </defs>
+        {layer.halo && (
+          <circle
+            cx={layer.halo[0]}
+            cy={layer.halo[1]}
+            r={layer.halo[2]}
+            fill={`url(#${haloId})`}
+          />
+        )}
+        {/* Pure-vector multi-step contact elevation (zero SVG <filter> blur!) */}
         {glassy && (
           <>
             <use
               href={`#${id}`}
               {...paint("#07152B")}
-              opacity={0.2}
-              filter={`url(#${fSoft})`}
-              transform="translate(0 2.4)"
+              opacity={0.07}
+              transform="translate(0 3.2)"
             />
             <use
               href={`#${id}`}
               {...paint("#07152B")}
-              opacity={0.14}
-              filter={`url(#${fTight})`}
-              transform="translate(0 0.8)"
+              opacity={0.13}
+              transform="translate(0 1.4)"
             />
           </>
-        )}
-        {layer.glow && (
-          <use
-            href={`#${id}`}
-            {...paint(`url(#${body})`)}
-            opacity={0.68}
-            filter={`url(#${fGlow})`}
-          />
         )}
         <use href={`#${id}`} {...paint(`url(#${body})`)} />
         {glassy && !isStroke && (
@@ -1239,7 +1207,7 @@ export const EchoAppIcon = memo(function EchoAppIcon({
               href={`#${id}`}
               fill="none"
               stroke={`url(#${rimLight})`}
-              strokeWidth={2.2}
+              strokeWidth={2}
             />
           </g>
         )}
@@ -1249,7 +1217,6 @@ export const EchoAppIcon = memo(function EchoAppIcon({
 
   let bodyNodes: ReactNode;
   if (isTV) {
-    // Center the 100x100 artwork inside 160x96 and split into 3 parallax planes!
     const center = "translate(32 0) scale(0.96)";
     const backNodes = spec.layers
       .map((l, i) =>
@@ -1317,19 +1284,11 @@ export const EchoAppIcon = memo(function EchoAppIcon({
       className={className}
       data-plate={bgStops ? "squircle" : "object"}
       preserveAspectRatio="xMidYMid slice"
+      shapeRendering="geometricPrecision"
       aria-hidden="true"
       focusable="false"
     >
       <defs>
-        <filter id={fSoft} x="-30%" y="-30%" width="160%" height="165%">
-          <feGaussianBlur stdDeviation="2.1" />
-        </filter>
-        <filter id={fTight} x="-20%" y="-20%" width="140%" height="145%">
-          <feGaussianBlur stdDeviation="0.65" />
-        </filter>
-        <filter id={fGlow} x="-40%" y="-40%" width="180%" height="180%">
-          <feGaussianBlur stdDeviation="3.2" />
-        </filter>
         <linearGradient
           id={rimLight}
           gradientUnits="userSpaceOnUse"
@@ -1354,7 +1313,7 @@ export const EchoAppIcon = memo(function EchoAppIcon({
               cy="0"
               r={isTV ? "0.95" : "0.88"}
             >
-              <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.36" />
+              <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.34" />
               <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
             </radialGradient>
             <linearGradient id={rimEdge} x1="0" y1="0" x2="1" y2="1">
