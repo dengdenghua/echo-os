@@ -74,7 +74,7 @@ import {
  */
 const DESKTOP_MODE_STORAGE_KEY = "echo-desktop-mode";
 
-function readPersistedDesktopMode(): DesktopMode | null {
+export function readPersistedDesktopMode(): DesktopMode | null {
   try {
     const saved = readActorScopedStorageValue(DESKTOP_MODE_STORAGE_KEY);
     return saved === "pure" || saved === "workspace" ? saved : null;
@@ -83,7 +83,7 @@ function readPersistedDesktopMode(): DesktopMode | null {
   }
 }
 
-function persistDesktopMode(mode: DesktopMode) {
+export function persistDesktopMode(mode: DesktopMode) {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(
@@ -188,6 +188,13 @@ export interface IntentDesktopSurfaceProps {
   onOpenTask?: (task: EchoTaskProjection, artifact?: string) => void;
   /** 打开任务空间；带 taskId 时展开该任务的详情（审批、接管、恢复都在那里）。 */
   onOpenTaskSpace?: (taskId?: string) => void;
+  /** 在桌面上直接发起经过会话核验的批准或拒绝确认。 */
+  onRequestApprovalDecision?: (
+    task: EchoTaskProjection,
+    approved: boolean,
+  ) => void;
+  /** 可选真实上下文起步建议；缺省时回退到默认起步意图。 */
+  suggestions?: readonly IntentSuggestion[];
   children?: ReactNode;
   className?: string;
 }
@@ -202,14 +209,14 @@ const TONE_CHIP: Record<TaskTone, string> = {
   muted: "bg-foreground/5 text-muted-foreground",
 };
 
-interface IntentExample {
+export interface IntentSuggestion {
   label: string;
   prompt: string;
   icon: EchoGlassIcon;
 }
 
 /** 与具体 Agent 无关的起步示例，交给当前选择的 Agent。 */
-const INTENT_EXAMPLES: IntentExample[] = [
+const INTENT_EXAMPLES: IntentSuggestion[] = [
   {
     label: "整理下载文件夹",
     prompt: "把下载文件夹里的文件按类型整理归档，完成后告诉我改动了什么",
@@ -231,6 +238,9 @@ const INTENT_EXAMPLES: IntentExample[] = [
     icon: { icon: "quill", tone: "violet" },
   },
 ];
+
+export const DEFAULT_INTENT_SUGGESTIONS: readonly IntentSuggestion[] =
+  INTENT_EXAMPLES;
 
 const DEFAULT_AGENT_ID = "general";
 
@@ -274,6 +284,8 @@ export function IntentDesktopSurface({
   agents = [],
   onOpenTask,
   onOpenTaskSpace,
+  onRequestApprovalDecision,
+  suggestions,
   children,
   className,
 }: IntentDesktopSurfaceProps) {
@@ -675,7 +687,10 @@ export function IntentDesktopSurface({
     if (mode === "pure") setMode("workspace");
   };
 
-  const handleApplyExample = (example: IntentExample) => {
+  const activeSuggestions =
+    suggestions && suggestions.length > 0 ? suggestions : INTENT_EXAMPLES;
+
+  const handleApplyExample = (example: IntentSuggestion) => {
     setIntentInput(example.prompt);
     inputRef.current?.focus();
   };
@@ -688,7 +703,7 @@ export function IntentDesktopSurface({
       handleSubmitIntent(e.shiftKey ? "draft" : "dispatch");
     } else if (e.key === "Tab" && !intentInput.trim()) {
       e.preventDefault();
-      const first = INTENT_EXAMPLES[0];
+      const first = activeSuggestions[0];
       if (first) handleApplyExample(first);
     }
   };
@@ -1071,7 +1086,7 @@ export function IntentDesktopSurface({
                 className="flex min-w-0 flex-1 items-center justify-end gap-1.5 overflow-hidden"
                 aria-label="起步示例"
               >
-                {INTENT_EXAMPLES.slice(0, 3).map((example) => (
+                {activeSuggestions.slice(0, 3).map((example) => (
                   <button
                     key={example.label}
                     type="button"
@@ -1212,20 +1227,53 @@ export function IntentDesktopSurface({
                         </div>
                       )}
                       {task.displayStatus === "waiting_approval" && (
-                        <div className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning/10 p-3 text-[13px]">
-                          <ShieldAlertIcon className="mt-0.5 size-4 shrink-0 text-warning" />
+                        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-warning/30 bg-warning/10 p-3 text-[13px]">
+                          <ShieldAlertIcon className="size-4 shrink-0 text-warning" />
                           <span className="min-w-0 flex-1 text-warning">
                             {approvalText(task)}
                           </span>
-                          {onOpenTaskSpace && (
-                            <button
-                              type="button"
-                              onClick={() => onOpenTaskSpace(task.id)}
-                              className="shrink-0 rounded-lg bg-warning px-2.5 py-1 text-xs font-semibold text-primary-foreground hover:bg-warning"
-                            >
-                              去处理
-                            </button>
-                          )}
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            {onRequestApprovalDecision &&
+                              task.approval?.required !== false &&
+                              !task.leaseHealth?.recoveryNeeded && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      onRequestApprovalDecision(task, true)
+                                    }
+                                    className="shrink-0 rounded-lg bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+                                  >
+                                    批准
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      onRequestApprovalDecision(task, false)
+                                    }
+                                    className="shrink-0 rounded-lg border border-breach/35 bg-breach/10 px-2.5 py-1 text-xs font-semibold text-breach transition-colors hover:bg-breach/20"
+                                  >
+                                    拒绝
+                                  </button>
+                                </>
+                              )}
+                            {onOpenTaskSpace && (
+                              <button
+                                type="button"
+                                onClick={() => onOpenTaskSpace(task.id)}
+                                className={cn(
+                                  "shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors",
+                                  onRequestApprovalDecision &&
+                                    task.approval?.required !== false &&
+                                    !task.leaseHealth?.recoveryNeeded
+                                    ? "border border-warning/35 bg-warning/15 text-warning hover:bg-warning/25"
+                                    : "bg-warning text-primary-foreground hover:bg-warning",
+                                )}
+                              >
+                                去处理
+                              </button>
+                            )}
+                          </div>
                         </div>
                       )}
                       {artifacts.length > 0 && (
@@ -1297,41 +1345,62 @@ export function IntentDesktopSurface({
             </button>
           )}
 
-          {tasks !== undefined && visibleCards.length === 0 && (
-            <div
-              data-testid="desktop-task-empty"
-              className={cn(
-                "pointer-events-auto mt-2 w-full max-w-md rounded-2xl border p-5 text-center backdrop-blur-xl",
-                theme === "theme-white"
-                  ? "border-border bg-card/70 text-foreground"
-                  : "border-border bg-card/60 text-foreground",
-              )}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <ListChecksIcon className="mx-auto size-5 text-muted-foreground" />
-              <p className="mt-2 text-sm font-semibold">
-                {!tasksAvailable
-                  ? "任务服务暂时不可用"
-                  : activeRoom === "all"
+          {tasks !== undefined &&
+            visibleCards.length === 0 &&
+            (tasksAvailable ? (
+              <div
+                data-testid="desktop-task-empty"
+                className={cn(
+                  "pointer-events-auto mt-1 flex max-w-fit items-center gap-2.5 rounded-full border px-4 py-2 text-xs backdrop-blur-xl",
+                  theme === "theme-white"
+                    ? "border-white/65 bg-white/55 text-foreground/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_8px_22px_-8px_rgba(0,0,0,0.12)]"
+                    : "border-white/14 bg-card/45 text-muted-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_10px_24px_-8px_rgba(0,0,0,0.4)]",
+                )}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <ListChecksIcon
+                  className="size-3.5 shrink-0 text-muted-foreground"
+                  aria-hidden
+                />
+                <span className="font-medium">
+                  {activeRoom === "all"
                     ? "现在没有需要你关注的任务"
                     : `${activeRoomInfo.title.split(" ")[0]}里暂时没有任务`}
-              </p>
-              <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                {!tasksAvailable
-                  ? "稍后会自动重试；已有任务不会丢失。"
-                  : "在上方写下想完成的事，交给 Agent 后，进行中和等你批准的任务都会出现在这里。"}
-              </p>
-              {onOpenTaskSpace && tasksAvailable && (
-                <button
-                  type="button"
-                  onClick={() => onOpenTaskSpace()}
-                  className="mt-3 text-xs font-medium text-core hover:underline"
-                >
-                  查看全部任务
-                </button>
-              )}
-            </div>
-          )}
+                </span>
+                {onOpenTaskSpace && (
+                  <>
+                    <span aria-hidden className="h-3 w-px bg-foreground/15" />
+                    <button
+                      type="button"
+                      onClick={() => onOpenTaskSpace()}
+                      className="font-medium text-core transition-colors hover:underline"
+                    >
+                      查看全部任务
+                    </button>
+                  </>
+                )}
+              </div>
+            ) : (
+              <div
+                data-testid="desktop-task-empty"
+                className={cn(
+                  "pointer-events-auto mt-2 flex max-w-fit flex-wrap items-center justify-center gap-2.5 rounded-full border px-4 py-2 text-xs backdrop-blur-xl",
+                  theme === "theme-white"
+                    ? "border-border bg-card/70 text-foreground"
+                    : "border-border bg-card/60 text-foreground",
+                )}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <ListChecksIcon
+                  className="size-3.5 shrink-0 text-warning"
+                  aria-hidden
+                />
+                <span className="font-semibold">任务服务暂时不可用</span>
+                <span className="text-muted-foreground">
+                  稍后会自动重试；已有任务不会丢失。
+                </span>
+              </div>
+            ))}
         </div>
 
         {/* 画中画：盯住一个真实任务；需要审批时引导到任务空间处理 */}

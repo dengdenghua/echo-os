@@ -17,12 +17,19 @@ import { toast } from "sonner";
 import type { ReactElement } from "react";
 import { I18nProvider } from "@/core/i18n/context";
 import { zhCN } from "@/core/i18n/locales/zh-CN";
-import { DEFAULT_LOCAL_SETTINGS, saveLocalSettings } from "@/core/settings/local";
+import {
+  DEFAULT_LOCAL_SETTINGS,
+  saveLocalSettings,
+} from "@/core/settings/local";
 
 function render(ui: ReactElement) {
-  return renderRTL(ui, { wrapper: ({ children }) => (
-    <I18nProvider initialLocale="zh-CN" initialTranslations={zhCN}>{children}</I18nProvider>
-  ) });
+  return renderRTL(ui, {
+    wrapper: ({ children }) => (
+      <I18nProvider initialLocale="zh-CN" initialTranslations={zhCN}>
+        {children}
+      </I18nProvider>
+    ),
+  });
 }
 
 vi.mock("sonner", () => ({
@@ -215,11 +222,17 @@ describe("IntentDesktopSurface", () => {
   });
 
   it("shows the same saved permission as the workbench before dispatch", () => {
-    saveLocalSettings({ ...DEFAULT_LOCAL_SETTINGS, context: {
-      ...DEFAULT_LOCAL_SETTINGS.context, permission_mode: "bypassPermissions",
-    } });
+    saveLocalSettings({
+      ...DEFAULT_LOCAL_SETTINGS,
+      context: {
+        ...DEFAULT_LOCAL_SETTINGS.context,
+        permission_mode: "bypassPermissions",
+      },
+    });
     render(<IntentDesktopSurface onDispatchIntent={vi.fn()} />);
-    expect(screen.getByRole("button", { name: "权限: 完全访问" })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "权限: 完全访问" }),
+    ).toBeVisible();
   });
 
   it("renders only real tasks and never falls back to demo content", () => {
@@ -290,6 +303,91 @@ describe("IntentDesktopSurface", () => {
     expect(onOpenTaskSpace).toHaveBeenLastCalledWith("t-waiting");
     fireEvent.click(within(card).getByRole("button", { name: "查看详情" }));
     expect(onOpenTaskSpace).toHaveBeenLastCalledWith("t-waiting");
+    expect(
+      within(card).queryByRole("button", { name: "批准" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("exposes inline verified approve and reject actions when onRequestApprovalDecision is wired", () => {
+    const onRequestApprovalDecision = vi.fn();
+    const onOpenTaskSpace = vi.fn();
+    renderSurface({ onRequestApprovalDecision, onOpenTaskSpace });
+    const card = screen.getByRole("article", { name: "清理旧的照片索引" });
+
+    fireEvent.click(within(card).getByRole("button", { name: "批准" }));
+    expect(onRequestApprovalDecision).toHaveBeenLastCalledWith(WAITING, true);
+
+    fireEvent.click(within(card).getByRole("button", { name: "拒绝" }));
+    expect(onRequestApprovalDecision).toHaveBeenLastCalledWith(WAITING, false);
+
+    // "去处理" remains available alongside inline actions.
+    fireEvent.click(within(card).getByRole("button", { name: "去处理" }));
+    expect(onOpenTaskSpace).toHaveBeenLastCalledWith("t-waiting");
+  });
+
+  it("withholds inline approve and reject buttons for policy-blocked or interrupted tasks", () => {
+    const onRequestApprovalDecision = vi.fn();
+    const blockedTask = makeTask({
+      ...WAITING,
+      id: "t-blocked",
+      title: "策略拦截任务",
+      approval: {
+        required: false,
+        tool: "shell",
+        action: "deny",
+        reason: "策略禁止该操作",
+      },
+    });
+    const interruptedTask = makeTask({
+      ...WAITING,
+      id: "t-interrupted",
+      title: "租约中断任务",
+      leaseHealth: {
+        state: "stale",
+        recoveryNeeded: true,
+        canTakeover: true,
+        canResume: false,
+        recommendedAction: null,
+        reason: null,
+      },
+    });
+
+    renderSurface({
+      tasks: [blockedTask, interruptedTask],
+      onRequestApprovalDecision,
+    });
+
+    expect(
+      screen.queryByRole("button", { name: "批准" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "拒绝" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("renders custom real-context suggestions and applies the first suggestion on Tab", () => {
+    renderSurface({
+      suggestions: [
+        {
+          label: "清理废纸篓 (3)",
+          prompt: "帮我检查废纸篓里的 3 个项目",
+          icon: { icon: "trash-full", tone: "graphite" },
+        },
+        {
+          label: "协同 Pixel 9",
+          prompt: "查看已连接设备 Pixel 9 的状态",
+          icon: { icon: "phone", tone: "ocean" },
+        },
+      ],
+    });
+    const input = screen.getByPlaceholderText(/输入意图/i) as HTMLInputElement;
+
+    fireEvent.click(screen.getByRole("button", { name: "协同 Pixel 9" }));
+    expect(input.value).toBe("查看已连接设备 Pixel 9 的状态");
+
+    fireEvent.change(input, { target: { value: "" } });
+    fireEvent.keyDown(input, { key: "Tab" });
+    expect(input.value).toBe("帮我检查废纸篓里的 3 个项目");
   });
 
   it("hides a card from the desktop without touching the task", () => {

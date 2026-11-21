@@ -23,15 +23,20 @@ import { useModuleAvailabilitySnapshot } from "@/core/modules/enabled-modules";
 import { useWorkbenchAvailabilitySync } from "@/core/workbench/availability";
 import { AiNetworkPulse } from "@/appliance/ai-network-pulse";
 import {
+  DEFAULT_INTENT_SUGGESTIONS,
   IntentDesktopSurface,
   OPEN_ROOMS,
+  persistDesktopMode,
+  readPersistedDesktopMode,
   type DesktopMode,
+  type IntentSuggestion,
   type OpenRoomType,
 } from "@/appliance/intent-desktop-surface";
 import { LocalDatabaseApp } from "@/appliance/local-database-app";
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -69,7 +74,23 @@ import type { LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { OrganizerResult, useDesktopOrganizer } from "./organizer-result";
 import { DecisionInbox } from "@/appliance/decision-inbox";
-import { pendingApprovalCount } from "@/appliance/task-approval-consent";
+import {
+  APPROVAL_SESSION_CHANGED,
+  APPROVAL_SESSION_CHANGED_AFTER_SUBMIT,
+  APPROVAL_TASK_INTERRUPTED,
+  APPROVAL_UNVERIFIABLE,
+  approvalConsentSessionCurrent,
+  approvalDecisionErrorMessage,
+  assertApprovalConsent,
+  captureApprovalConsent,
+  isDecidableApproval,
+  isInterruptedApproval,
+  pendingApprovalCount,
+  type ApprovalConsent,
+} from "@/appliance/task-approval-consent";
+import { TaskApprovalDialog } from "@/appliance/task-approval-dialog";
+import { useDeviceDirectory } from "@/appliance/device-directory";
+import { currentActorId } from "@/core/auth/api";
 
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/providers/AuthProvider";
@@ -128,7 +149,6 @@ import { ApplianceLogin, ApplianceSessionGate } from "@/appliance/login";
 import { FileManager } from "@/appliance/file-manager";
 import { listTrash, type TrashEntry } from "@/appliance/files";
 import { MacDockTrash } from "@/appliance/mac-dock-trash";
-import { MacDockDownloadsStack } from "@/appliance/mac-dock-stack";
 import { EchoMark } from "@/components/brand/echo-mark";
 import { HighRiskApprovalDialog } from "@/appliance/high-risk-approval-dialog";
 import { HubPanel } from "@/appliance/hub-panel";
@@ -141,7 +161,12 @@ import { resolveSystemSettingsSurface } from "@/appliance/system-settings-surfac
 import { TaskSpacePanel } from "@/appliance/task-space-panel";
 import { ActivityMonitorPanel } from "@/appliance/activity-monitor-panel";
 import { useAgents } from "@/core/agents/hooks";
-import { startEchoTask, type EchoTaskProjection } from "@/appliance/task-space";
+import {
+  decideEchoTaskApproval,
+  startEchoTask,
+  useEchoTaskProjection,
+  type EchoTaskProjection,
+} from "@/appliance/task-space";
 import { DockTaskRail } from "@/appliance/dock-task-rail";
 import {
   SystemAppWindowProvider,
@@ -149,7 +174,6 @@ import {
   useSystemAppWindow,
   type SystemAppId,
 } from "@/appliance/system-app-window";
-import { useEchoTaskProjection } from "@/appliance/task-space";
 import { AppWindow } from "@/appliance/app-window";
 import {
   loadAgentWorkspaceConfig,
@@ -276,6 +300,13 @@ const DESKTOP_WORKBENCH_APP = DESKTOP_APPS.find(
 )!;
 
 const ECHO_APP_STORE_ID = "echo-app-store";
+
+/** Essential human anchors that permanently stay on the ambient Dock. */
+const CORE_DOCK_APP_ROUTES = new Set([
+  "/workspace/realtime/new",
+  "/browser",
+  "/photos",
+]);
 
 // Agent 工作台在桌面上由左侧 Echo Agent 状态卡作为唯一主入口。
 // Dock placement is declared on each app entry so route aliases cannot drift.
@@ -516,7 +547,25 @@ export default function DesktopShellPage() {
   const [taskSpaceFocus, setTaskSpaceFocus] = useState<{
     taskId: string;
   } | null>(null);
-  const [desktopMode, setDesktopMode] = useState<DesktopMode>("workspace");
+  const actor = currentActorId();
+  const [desktopMode, setDesktopMode] = useState<DesktopMode>(
+    () => readPersistedDesktopMode() ?? "pure",
+  );
+  const desktopModeActorRef = useRef(actor);
+  useEffect(() => {
+    if (desktopModeActorRef.current === actor) return;
+    desktopModeActorRef.current = actor;
+    setDesktopMode(readPersistedDesktopMode() ?? "pure");
+  }, [actor]);
+  useEffect(() => {
+    if (!taskProjection || readPersistedDesktopMode() !== null) return;
+    if (
+      (taskProjection.counts.active ?? 0) > 0 ||
+      pendingApprovalCount(taskProjection) > 0
+    ) {
+      setDesktopMode("workspace");
+    }
+  }, [taskProjection]);
   // 桌面窗口:系统应用直接渲染 React 内容，第三方应用才使用 iframe。
   const {
     windows,
@@ -610,6 +659,103 @@ export default function DesktopShellPage() {
   const [trashMenu, setTrashMenu] = useState<{ x: number; y: number } | null>(
     null,
   );
+  const [dockHover, setDockHover] = useState(false);
+  const dockHideTimerRef = useRef<number | null>(null);
+  const dockContainerRef = useRef<HTMLDivElement>(null);
+
+  const revealDock = useCallback(() => {
+    if (dockHideTimerRef.current !== null) {
+      window.clearTimeout(dockHideTimerRef.current);
+      dockHideTimerRef.current = null;
+    }
+    setDockHover(true);
+  }, []);
+
+  const scheduleHideDock = useCallback(() => {
+    if (dockHideTimerRef.current !== null) {
+      window.clearTimeout(dockHideTimerRef.current);
+    }
+    dockHideTimerRef.current = window.setTimeout(() => {
+      dockHideTimerRef.current = null;
+      setDockHover(false);
+    }, 280);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (dockHideTimerRef.current !== null) {
+        window.clearTimeout(dockHideTimerRef.current);
+      }
+    };
+  }, []);
+
+  const dockRevealed =
+    dockHover ||
+    launchpadOpen ||
+    trashMenu !== null ||
+    nativeWindowMenu !== null;
+
+  useLayoutEffect(() => {
+    const nav =
+      dockContainerRef.current?.querySelector<HTMLElement>(".mac-dock");
+    if (!nav) return;
+    if (dockRevealed) {
+      nav.dataset.dockRevealed = "true";
+    } else {
+      delete nav.dataset.dockRevealed;
+    }
+  }, [applianceAuthed, authLoading, dockRevealed]);
+
+  const { status: deviceDirectoryStatus } = useDeviceDirectory(
+    applianceAuthed === true && isDeviceOperator,
+  );
+  const linkedDevices = useMemo(
+    () => deviceDirectoryStatus?.devices ?? [],
+    [deviceDirectoryStatus],
+  );
+  const desktopSuggestions = useMemo(() => {
+    const contextual: IntentSuggestion[] = [];
+    if (trashEntries.length > 0) {
+      contextual.push({
+        label: `清理废纸篓 (${trashEntries.length})`,
+        prompt: `帮我检查废纸篓里的 ${trashEntries.length} 个项目，确认哪些可以安全清理`,
+        icon: { icon: "trash-full", tone: "graphite" },
+      });
+    }
+    const onlineDevice =
+      linkedDevices.find((device) => device.online) ?? linkedDevices[0];
+    if (onlineDevice) {
+      const deviceName =
+        [onlineDevice.brand, onlineDevice.model].filter(Boolean).join(" ") ||
+        onlineDevice.id;
+      contextual.push({
+        label: `协同 ${deviceName}`,
+        prompt: `查看已连接设备 ${deviceName} 的状态，并检查最近可同步的照片或文件`,
+        icon: { icon: "phone", tone: "ocean" },
+      });
+    }
+    const failedCount = taskProjection?.counts.failed ?? 0;
+    if (failedCount > 0) {
+      contextual.push({
+        label: `排查 ${failedCount} 个失败任务`,
+        prompt: `帮我检查最近失败的 ${failedCount} 个任务，总结原因并给出恢复建议`,
+        icon: { icon: "pulse", tone: "coral" },
+      });
+    }
+    return [...contextual, ...DEFAULT_INTENT_SUGGESTIONS];
+  }, [linkedDevices, taskProjection?.counts.failed, trashEntries.length]);
+
+  const [desktopApprovalConsent, setDesktopApprovalConsent] =
+    useState<ApprovalConsent | null>(null);
+  const [desktopApprovalBusy, setDesktopApprovalBusy] = useState(false);
+  const desktopApprovalBusyRef = useRef(false);
+  const desktopMountedRef = useRef(true);
+  useEffect(() => {
+    desktopMountedRef.current = true;
+    return () => {
+      desktopMountedRef.current = false;
+    };
+  }, []);
 
   const refreshTrashEntries = useCallback(() => {
     listTrash()
@@ -1289,11 +1435,28 @@ export default function DesktopShellPage() {
 
   const isAppWindowOpen = (route: string) =>
     windows.some((win) => {
+      if (win.id === `agent-app:${route}`) return true;
       const path = (win.workspaceRoute ?? win.url).split(/[?#]/)[0];
       return route === "/workspace/realtime/new"
         ? path?.startsWith("/workspace/realtime/")
         : path === route.split(/[?#]/)[0];
     });
+
+  const isDesktopAppRunning = (app: DesktopApp) =>
+    app.route === "/browser"
+      ? browserOpen
+      : app.route === "/photos"
+        ? photosOpen
+        : app.route === "/storage-center"
+          ? storageCenterOpen
+          : app.route === "/device-link"
+            ? deviceLinkOpen
+            : app.route === "/phone-mirror"
+              ? (deviceLinkOpen && deviceLinkIntent === "phone-mirror") ||
+                windows.some((win) => win.id.startsWith("phone-mirror:"))
+              : app.route === "/hub"
+                ? hubOpen
+                : Boolean(app.windowed && isAppWindowOpen(app.route));
 
   const macShellApps: MacShellApp[] = [
     ...visibleDesktopApps.map((app) => ({
@@ -1301,24 +1464,17 @@ export default function DesktopShellPage() {
       name: app.name,
       subtitle: app.subtitle,
       icon: app.icon,
+      iconUrl:
+        app.route === "/hub"
+          ? appStoreApp?.iconDataUrl || undefined
+          : undefined,
       gradient: app.color,
       iconState:
         app.route === "/workspace/realtime/new" &&
         (taskProjection?.counts.active ?? 0) > 0
           ? ("thinking" as const)
           : undefined,
-      running:
-        app.route === "/browser"
-          ? browserOpen
-          : app.route === "/photos"
-            ? photosOpen
-            : app.route === "/storage-center"
-              ? storageCenterOpen
-              : app.route === "/device-link"
-                ? deviceLinkOpen
-                : app.route === "/hub"
-                  ? hubOpen
-                  : app.windowed && isAppWindowOpen(app.route),
+      running: isDesktopAppRunning(app),
       onOpen: () => chooseAppPresentation(app),
     })),
     // Dock 上的系统应用在启动台和 Spotlight 里同名同图标出现。
@@ -1757,6 +1913,79 @@ export default function DesktopShellPage() {
     setTaskSpaceFocus(taskId ? { taskId } : null);
     setTaskSpaceOpen(true);
   };
+
+  const handleRequestDesktopApprovalDecision = (
+    task: EchoTaskProjection,
+    approved: boolean,
+  ) => {
+    if (!isDeviceOperator) {
+      toast.info("请由设备管理员确认该操作");
+      return;
+    }
+    if (isInterruptedApproval(task)) {
+      toast.error(APPROVAL_TASK_INTERRUPTED);
+      openTaskSpace(task.id);
+      return;
+    }
+    if (!isDecidableApproval(task)) {
+      openTaskSpace(task.id);
+      return;
+    }
+    if (!task.approval?.version) {
+      toast.error(APPROVAL_UNVERIFIABLE);
+      return;
+    }
+    setDesktopApprovalConsent(captureApprovalConsent(task, approved));
+  };
+
+  const confirmDesktopApproval = async () => {
+    if (!desktopApprovalConsent || desktopApprovalBusyRef.current) return;
+    const consent = desktopApprovalConsent;
+    desktopApprovalBusyRef.current = true;
+    setDesktopApprovalBusy(true);
+    try {
+      const version = assertApprovalConsent(
+        consent,
+        taskProjection?.tasks ?? [],
+      );
+      await decideEchoTaskApproval(
+        consent.task.id,
+        consent.approved,
+        `设备管理员从桌面${consent.approved ? "批准" : "拒绝"}任务操作`,
+        version,
+      );
+      refreshTaskProjection();
+      if (!desktopMountedRef.current) return;
+      if (approvalConsentSessionCurrent(consent)) {
+        toast.success(consent.approved ? "操作已批准" : "操作已拒绝");
+      } else {
+        toast.error(APPROVAL_SESSION_CHANGED_AFTER_SUBMIT);
+      }
+    } catch (reason) {
+      if (desktopMountedRef.current) {
+        toast.error(
+          !approvalConsentSessionCurrent(consent)
+            ? APPROVAL_SESSION_CHANGED
+            : reason instanceof Error
+              ? approvalDecisionErrorMessage(reason.message)
+              : "无法提交审批决定",
+        );
+      }
+    } finally {
+      desktopApprovalBusyRef.current = false;
+      if (desktopMountedRef.current) {
+        setDesktopApprovalBusy(false);
+        setDesktopApprovalConsent(null);
+      }
+    }
+  };
+
+  const activeTaskCount = taskProjection?.counts.active ?? 0;
+  const decidableApprovalCount = pendingApprovalCount(taskProjection);
+  const waitingApprovalCount =
+    decidableApprovalCount > 0
+      ? decidableApprovalCount
+      : (taskProjection?.counts.waitingApproval ?? 0);
   const openTaskThread = (task: EchoTaskProjection, artifact?: string) => {
     if (!task.threadId) {
       openTaskSpace(task.id);
@@ -2049,6 +2278,7 @@ export default function DesktopShellPage() {
         `mac-liquid-${liquidGlassStyle}`,
       )}
       style={liquidGlassVariables}
+      data-dock-autohide="true"
       data-liquid-intensity={liquidGlassIntensity}
       data-liquid-custom="true"
       data-liquid-tuning={liquidGlassUsesNativeDefaults ? "default" : "custom"}
@@ -2134,6 +2364,7 @@ export default function DesktopShellPage() {
               onToggleMode={() => {
                 setDesktopMode((prev) => {
                   const next = prev === "pure" ? "workspace" : "pure";
+                  persistDesktopMode(next);
                   toast.info(
                     next === "pure"
                       ? "已进入意图纯净态，工作区窗口已收起"
@@ -2180,8 +2411,10 @@ export default function DesktopShellPage() {
               taskProjection ? taskProjection.available : !taskProjectionError
             }
             agents={desktopAgents}
+            suggestions={desktopSuggestions}
             onOpenTask={openTaskThread}
             onOpenTaskSpace={openTaskSpace}
+            onRequestApprovalDecision={handleRequestDesktopApprovalDecision}
             onOpenWorkbench={(prompt, agentId) =>
               openApp(
                 DESKTOP_WORKBENCH_APP,
@@ -2240,11 +2473,13 @@ export default function DesktopShellPage() {
               }}
               onApps={openAppStore}
             />
-            <div className="mac-desktop-icons">
-              {desktopShortcuts.map((app) => (
-                <MacDesktopIcon key={app.id} app={app} />
-              ))}
-            </div>
+            {desktopMode !== "pure" && (
+              <div className="mac-desktop-icons">
+                {desktopShortcuts.map((app) => (
+                  <MacDesktopIcon key={app.id} app={app} />
+                ))}
+              </div>
+            )}
           </IntentDesktopSurface>
         </div>
 
@@ -2689,247 +2924,293 @@ export default function DesktopShellPage() {
           </div>
         )}
 
+        <div
+          data-dock-edge-sensor
+          data-desktop-interactive
+          aria-hidden="true"
+          className="fixed inset-x-0 bottom-0 z-[59] h-3.5"
+          onPointerEnter={revealDock}
+          onPointerLeave={scheduleHideDock}
+        />
+
+        {!dockRevealed && (
+          <button
+            type="button"
+            data-testid="ambient-dock-pill"
+            data-desktop-interactive
+            onPointerEnter={revealDock}
+            onClick={() => {
+              revealDock();
+              if (decidableApprovalCount > 0) {
+                setDecisionInboxOpen(true);
+              } else if (waitingApprovalCount > 0) {
+                openTaskSpace();
+              }
+            }}
+            className="mac-ambient-dock-pill fixed bottom-[10px] left-1/2 z-[58] inline-flex h-[30px] -translate-x-1/2 items-center gap-2 rounded-full px-3.5 text-xs font-medium backdrop-blur-xl transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
+          >
+            <EchoMark className="size-3.5 shrink-0" />
+            <span
+              aria-hidden="true"
+              className={cn(
+                "size-2 shrink-0 rounded-full",
+                waitingApprovalCount > 0
+                  ? "animate-pulse bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.75)]"
+                  : activeTaskCount > 0
+                    ? "animate-pulse bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)]"
+                    : "bg-cyan-400/80 shadow-[0_0_6px_rgba(34,211,238,0.45)]",
+              )}
+            />
+            <span className="truncate">
+              {waitingApprovalCount > 0
+                ? `${waitingApprovalCount} 项操作待你批准`
+                : activeTaskCount > 0
+                  ? `${activeTaskCount} 个任务后台执行中`
+                  : "探底唤出程序坞 · ⌘K 下达意图"}
+            </span>
+          </button>
+        )}
+
         {/* 从 Dock 切换应用前收起 Spotlight、启动台等瞬态浮层；应用窗口保持原样。 */}
-        <Dock className="mac-dock" onItemActivate={closeTransient}>
-          <DockItem onClick={openFinder} title="文件" running>
-            <MacAppIcon
-              icon={FolderIcon}
-              gradient="linear-gradient(150deg, #60a5fa 0%, #2563eb 60%, #1d4ed8 100%)"
-              appId="system:finder"
-            />
-          </DockItem>
-          <DockItem
-            onClick={() => setOverlay("launchpad", true)}
-            title="应用库"
-          >
-            <MacAppIcon
-              icon={MAC_SYSTEM_APPS.launchpad.icon}
-              gradient={MAC_SYSTEM_APPS.launchpad.gradient}
-              appId="system:launchpad"
-            />
-          </DockItem>
-          <DockItem onClick={openAppStore} title="ECHO Hub" running={hubOpen}>
-            <MacAppIcon
-              icon={ShoppingBagIcon}
-              iconUrl={appStoreApp?.iconDataUrl || undefined}
-              gradient={MAC_SYSTEM_APPS.appStore.gradient}
-              appId="system:app-store"
-            />
-          </DockItem>
-          {visibleDesktopApps
-            .filter((app) => app.dock)
-            .map((app) => {
-              const Icon = app.icon;
-              const running =
-                app.route === "/browser"
-                  ? browserOpen
-                  : app.route === "/photos"
-                    ? photosOpen
-                    : app.route === "/storage-center"
-                      ? storageCenterOpen
-                      : app.windowed && isAppWindowOpen(app.route);
-              return (
-                <DockItem
-                  key={app.name}
-                  onClick={() => chooseAppPresentation(app)}
-                  title={app.name}
-                  running={running}
-                >
-                  <MacAppIcon
-                    icon={Icon}
-                    gradient={app.color}
-                    appId={`echo:${app.route}`}
-                    state={
-                      app.route === "/workspace/realtime/new" &&
-                      (taskProjection?.counts.active ?? 0) > 0
-                        ? "thinking"
-                        : running
-                          ? "active"
-                          : "default"
+        <div
+          ref={dockContainerRef}
+          data-dock-container
+          data-dock-revealed={dockRevealed ? "true" : undefined}
+          onPointerEnter={revealDock}
+          onPointerLeave={scheduleHideDock}
+          className="contents"
+        >
+          <Dock className="mac-dock" onItemActivate={closeTransient}>
+            <DockItem onClick={openFinder} title="文件" running>
+              <MacAppIcon
+                icon={FolderIcon}
+                gradient="linear-gradient(150deg, #60a5fa 0%, #2563eb 60%, #1d4ed8 100%)"
+                appId="system:finder"
+              />
+            </DockItem>
+            <DockItem
+              onClick={() => setOverlay("launchpad", true)}
+              title="应用库"
+            >
+              <MacAppIcon
+                icon={MAC_SYSTEM_APPS.launchpad.icon}
+                gradient={MAC_SYSTEM_APPS.launchpad.gradient}
+                appId="system:launchpad"
+              />
+            </DockItem>
+            {visibleDesktopApps
+              .filter(
+                (app) =>
+                  CORE_DOCK_APP_ROUTES.has(app.route) ||
+                  isDesktopAppRunning(app),
+              )
+              .map((app) => {
+                const Icon = app.icon;
+                const running = isDesktopAppRunning(app);
+                return (
+                  <DockItem
+                    key={app.name}
+                    onClick={() => chooseAppPresentation(app)}
+                    title={app.name}
+                    running={running}
+                  >
+                    <MacAppIcon
+                      icon={Icon}
+                      iconUrl={
+                        app.route === "/hub"
+                          ? appStoreApp?.iconDataUrl || undefined
+                          : undefined
+                      }
+                      gradient={app.color}
+                      appId={`echo:${app.route}`}
+                      state={
+                        app.route === "/workspace/realtime/new" &&
+                        activeTaskCount > 0
+                          ? "thinking"
+                          : running
+                            ? "active"
+                            : "default"
+                      }
+                    />
+                  </DockItem>
+                );
+              })}
+            {dockApplianceApps.length > 0 && (
+              <>
+                <span className="mac-dock-separator" />
+                {dockApplianceApps.map((app) => (
+                  <DockItem
+                    key={app.id}
+                    onClick={() => openApplianceApp(app)}
+                    title={
+                      app.state === "running"
+                        ? `${app.name} · ${app.status}`
+                        : `${app.name} · 已停止,点击启动`
                     }
-                  />
-                </DockItem>
-              );
-            })}
-          {dockApplianceApps.length > 0 && (
-            <>
-              <span className="mac-dock-separator" />
-              {dockApplianceApps.map((app) => (
-                <DockItem
-                  key={app.id}
-                  onClick={() => openApplianceApp(app)}
-                  title={
-                    app.state === "running"
-                      ? `${app.name} · ${app.status}`
-                      : `${app.name} · 已停止,点击启动`
-                  }
-                  className={cn(
-                    app.state !== "running" && "opacity-55 saturate-50",
-                  )}
-                  running={app.state === "running"}
-                >
-                  <MacAppIcon
-                    icon={AppWindowIcon}
-                    iconUrl={app.icon || undefined}
-                    gradient="linear-gradient(145deg, #f8fafc, #b8c2d0)"
-                    appId={`appliance:${app.id}`}
-                  />
-                </DockItem>
-              ))}
-            </>
-          )}
-          {dockNativeApps.length > 0 && (
-            <>
-              <span className="mac-dock-separator" />
-              {dockNativeApps.slice(0, 8).map((app) => (
-                <DockItem
-                  key={`native:${app.id}`}
-                  onClick={() => openNativeApp(app)}
-                  onContextMenu={(event) => {
-                    const nativeWindow = nativeWindows.find((item) =>
+                    className={cn(
+                      app.state !== "running" && "opacity-55 saturate-50",
+                    )}
+                    running={app.state === "running"}
+                  >
+                    <MacAppIcon
+                      icon={AppWindowIcon}
+                      iconUrl={app.icon || undefined}
+                      gradient="linear-gradient(145deg, #f8fafc, #b8c2d0)"
+                      appId={`appliance:${app.id}`}
+                    />
+                  </DockItem>
+                ))}
+              </>
+            )}
+            {dockNativeApps.length > 0 && (
+              <>
+                <span className="mac-dock-separator" />
+                {dockNativeApps.slice(0, 8).map((app) => (
+                  <DockItem
+                    key={`native:${app.id}`}
+                    onClick={() => openNativeApp(app)}
+                    onContextMenu={(event) => {
+                      const nativeWindow = nativeWindows.find((item) =>
+                        nativeWindowMatchesApp(item, app),
+                      );
+                      if (!nativeWindow) return;
+                      event.preventDefault();
+                      event.stopPropagation();
+                      setNativeWindowMenu({
+                        x: event.clientX,
+                        y: event.clientY,
+                        appName: app.name,
+                        window: nativeWindow,
+                      });
+                    }}
+                    title={`${app.name} · ${app.source === "flatpak" ? "沙箱应用" : "本地应用"}`}
+                    running={nativeWindows.some((item) =>
                       nativeWindowMatchesApp(item, app),
-                    );
-                    if (!nativeWindow) return;
-                    event.preventDefault();
-                    event.stopPropagation();
-                    setNativeWindowMenu({
-                      x: event.clientX,
-                      y: event.clientY,
-                      appName: app.name,
-                      window: nativeWindow,
-                    });
-                  }}
-                  title={`${app.name} · ${app.source === "flatpak" ? "沙箱应用" : "本地应用"}`}
-                  running={nativeWindows.some((item) =>
-                    nativeWindowMatchesApp(item, app),
-                  )}
-                >
-                  <MacAppIcon
-                    icon={AppWindowIcon}
-                    iconUrl={app.iconDataUrl || undefined}
-                    gradient="linear-gradient(145deg, #f8fafc, #b8c2d0)"
-                    appId={`native:${app.id}`}
-                  />
-                </DockItem>
-              ))}
-            </>
-          )}
-          <DockItem
-            onClick={() => setTaskSpaceOpen(true)}
-            title="任务空间"
-            running={taskSpaceOpen}
-          >
-            <div className="relative">
-              <MacAppIcon
-                icon={ListChecksIcon}
-                gradient="linear-gradient(150deg, #a5b4fc 0%, #6366f1 60%, #4338ca 100%)"
-                appId="system:tasks"
-              />
-              <ApprovalCountBadge
-                count={taskProjection?.counts.waitingApproval ?? 0}
-              />
-            </div>
-          </DockItem>
-          <DockItem
-            onClick={() => setDecisionInboxOpen(true)}
-            title="审批收件箱"
-            running={decisionInboxOpen}
-          >
-            <div className="relative">
-              <MacAppIcon
-                icon={ShieldCheckIcon}
-                gradient="linear-gradient(150deg, #fcd34d, #d97706)"
-                appId="system:decision-inbox"
-              />
-              <ApprovalCountBadge
-                count={pendingApprovalCount(taskProjection)}
-              />
-            </div>
-          </DockItem>
-          <DockItem
-            onClick={() => setShowWidget(true)}
-            title="活动监视器"
-            running={showWidget}
-          >
-            <MacAppIcon
-              icon={CpuIcon}
-              gradient="linear-gradient(150deg, #1e293b 0%, #0f172a 60%, #020617 100%)"
-              appId="system:activity-monitor"
-            />
-          </DockItem>
-          <DockItem onClick={openSystemSettings} title="系统设置">
-            <MacAppIcon
-              icon={MAC_SYSTEM_APPS.settings.icon}
-              gradient={MAC_SYSTEM_APPS.settings.gradient}
-              appId="system:settings"
-            />
-          </DockItem>
-          {/* 任务轨：进行中的 Agent 任务和应用并列，窗口挡不住 */}
-          <DockTaskRail
-            tasks={taskProjection?.tasks}
-            agents={desktopAgents}
-            onOpenTask={openTaskThread}
-            onOpenTaskSpace={openTaskSpace}
-          />
-          <span className="mac-dock-separator" />
-          {/* 最小化窗口托盘 */}
-          {windows
-            .filter((win) => minimized.has(win.id))
-            .map((win) => (
+                    )}
+                  >
+                    <MacAppIcon
+                      icon={AppWindowIcon}
+                      iconUrl={app.iconDataUrl || undefined}
+                      gradient="linear-gradient(145deg, #f8fafc, #b8c2d0)"
+                      appId={`native:${app.id}`}
+                    />
+                  </DockItem>
+                ))}
+              </>
+            )}
+            {(activeTaskCount > 0 || taskSpaceOpen) && (
               <DockItem
-                key={`minimized:${win.id}`}
-                onClick={() => {
-                  restoreWindow(win.id);
-                  playSystemSound("whoosh");
-                }}
-                title={`${win.title} · 点击恢复窗口`}
+                onClick={() => setTaskSpaceOpen(true)}
+                title="任务空间"
+                running={taskSpaceOpen}
               >
-                <div className="mac-dock-minimized-window">
-                  <div className="mac-dock-mini-titlebar">
-                    <span className="mini-dot" />
-                    <span className="mini-dot" />
-                    <span className="mini-dot" />
-                  </div>
-                  {/* 缩略窗口只画轮廓；标题在 Dock 提示里，8px 的字读不出来。 */}
-                  <div className="mac-dock-mini-body" />
-                  <span className="mac-dock-mini-badge">
-                    <EchoMark tone="brand" className="size-2.5" />
-                  </span>
+                <div className="relative">
+                  <MacAppIcon
+                    icon={ListChecksIcon}
+                    gradient="linear-gradient(150deg, #a5b4fc 0%, #6366f1 60%, #4338ca 100%)"
+                    appId="system:tasks"
+                  />
+                  <ApprovalCountBadge
+                    count={taskProjection?.counts.waitingApproval ?? 0}
+                  />
                 </div>
               </DockItem>
-            ))}
-          {/* 下载堆栈 (Downloads Stack) */}
-          <DockItem
-            onClick={() => {
-              setFileOpenTrash(false);
-              setFileOpenRequest({ path: "Downloads" });
-              setFileManagerOpen(true);
-              playSystemSound("pop");
-            }}
-            title="下载"
-          >
-            <MacDockDownloadsStack />
-          </DockItem>
-          {/* 原汁原味 macOS 独立立体晶透废纸篓 */}
-          <DockItem
-            onClick={handleOpenTrash}
-            onContextMenu={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              setTrashMenu({ x: event.clientX, y: event.clientY });
-            }}
-            title={
-              trashEntries.length > 0
-                ? `废纸篓 (${trashEntries.length} 项)`
-                : "废纸篓"
-            }
-          >
-            <MacDockTrash
-              isFull={trashEntries.length > 0}
-              itemCount={trashEntries.length}
+            )}
+            {(decidableApprovalCount > 0 || decisionInboxOpen) && (
+              <DockItem
+                onClick={() => setDecisionInboxOpen(true)}
+                title="审批收件箱"
+                running={decisionInboxOpen}
+              >
+                <div className="relative">
+                  <MacAppIcon
+                    icon={ShieldCheckIcon}
+                    gradient="linear-gradient(150deg, #fcd34d, #d97706)"
+                    appId="system:decision-inbox"
+                  />
+                  <ApprovalCountBadge count={decidableApprovalCount} />
+                </div>
+              </DockItem>
+            )}
+            {showWidget && (
+              <DockItem
+                onClick={() => setShowWidget(true)}
+                title="活动监视器"
+                running={showWidget}
+              >
+                <MacAppIcon
+                  icon={CpuIcon}
+                  gradient="linear-gradient(150deg, #1e293b 0%, #0f172a 60%, #020617 100%)"
+                  appId="system:activity-monitor"
+                />
+              </DockItem>
+            )}
+            <DockItem
+              onClick={openSystemSettings}
+              title="系统设置"
+              running={accountSecurityOpen}
+            >
+              <MacAppIcon
+                icon={MAC_SYSTEM_APPS.settings.icon}
+                gradient={MAC_SYSTEM_APPS.settings.gradient}
+                appId="system:settings"
+              />
+            </DockItem>
+            {/* 任务轨：进行中的 Agent 任务和应用并列，窗口挡不住 */}
+            <DockTaskRail
+              tasks={taskProjection?.tasks}
+              agents={desktopAgents}
+              onOpenTask={openTaskThread}
+              onOpenTaskSpace={openTaskSpace}
             />
-          </DockItem>
-        </Dock>
+            <span className="mac-dock-separator" />
+            {/* 最小化窗口托盘 */}
+            {windows
+              .filter((win) => minimized.has(win.id))
+              .map((win) => (
+                <DockItem
+                  key={`minimized:${win.id}`}
+                  onClick={() => {
+                    restoreWindow(win.id);
+                    playSystemSound("whoosh");
+                  }}
+                  title={`${win.title} · 点击恢复窗口`}
+                >
+                  <div className="mac-dock-minimized-window">
+                    <div className="mac-dock-mini-titlebar">
+                      <span className="mini-dot" />
+                      <span className="mini-dot" />
+                      <span className="mini-dot" />
+                    </div>
+                    {/* 缩略窗口只画轮廓；标题在 Dock 提示里，8px 的字读不出来。 */}
+                    <div className="mac-dock-mini-body" />
+                    <span className="mac-dock-mini-badge">
+                      <EchoMark tone="brand" className="size-2.5" />
+                    </span>
+                  </div>
+                </DockItem>
+              ))}
+            {/* 原汁原味 macOS 独立立体晶透废纸篓 */}
+            <DockItem
+              onClick={handleOpenTrash}
+              onContextMenu={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                setTrashMenu({ x: event.clientX, y: event.clientY });
+              }}
+              title={
+                trashEntries.length > 0
+                  ? `废纸篓 (${trashEntries.length} 项)`
+                  : "废纸篓"
+              }
+            >
+              <MacDockTrash
+                isFull={trashEntries.length > 0}
+                itemCount={trashEntries.length}
+              />
+            </DockItem>
+          </Dock>
+        </div>
       </section>
 
       <div
@@ -3130,6 +3411,19 @@ export default function DesktopShellPage() {
         onCancel={() => setPendingAppControl(null)}
         onConfirm={confirmAppControl}
       />
+
+      {desktopApprovalConsent && (
+        <div data-desktop-interactive className="fixed inset-0 z-[120]">
+          <TaskApprovalDialog
+            consent={desktopApprovalConsent}
+            busy={desktopApprovalBusy}
+            onCancel={() => {
+              if (!desktopApprovalBusy) setDesktopApprovalConsent(null);
+            }}
+            onConfirm={() => void confirmDesktopApproval()}
+          />
+        </div>
+      )}
     </main>
   );
 

@@ -389,6 +389,76 @@
       0 0 0 0.5px rgba(0, 0, 0, 0.12),
       0 0 4px color-mix(in srgb, var(--tahoe-dock-dot) 45%, transparent);
   }
+
+  /* Ambient auto-hide Dock: tucked below the screen until revealed by the
+     bottom-edge sensor, wake capsule, Launchpad, context menu, or focus. */
+  .macos-desktop-root[data-dock-autohide="true"] .mac-dock {
+    opacity: 1;
+    transform: translate3d(-50%, 0, 0);
+    transition:
+      transform 320ms var(--tahoe-ease-spring),
+      opacity 220ms var(--tahoe-ease-out);
+  }
+
+  .macos-desktop-root[data-dock-autohide="true"]
+    .mac-dock:is([data-dock-revealed="true"], :focus-within) {
+    opacity: 1;
+    transform: translate3d(-50%, 0, 0);
+  }
+
+  .macos-desktop-root[data-dock-autohide="true"]
+    .mac-dock:not([data-dock-revealed="true"]):not(:focus-within) {
+    opacity: 0 !important;
+    pointer-events: none !important;
+    transform: translate3d(-50%, calc(100% + 24px), 0) !important;
+  }
+}
+
+/* Pure ambient mode keeps the 4K wallpaper canvas completely clear of shortcut icons. */
+.macos-desktop-root.is-mode-pure .mac-desktop-icons {
+  display: none !important;
+}
+
+/* Ambient bottom wake capsule shown whenever the Dock is tucked away. */
+.macos-desktop-root .mac-ambient-dock-pill {
+  color: rgba(255, 255, 255, 0.92);
+  font-family: var(--tahoe-font);
+  letter-spacing: -0.004em;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.17) 0%,
+    rgba(255, 255, 255, 0.07) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  box-shadow:
+    inset 0 1px 0.5px var(--tahoe-dock-specular),
+    inset 0 -1px 0.5px rgba(255, 255, 255, 0.12),
+    0 8px 24px rgba(0, 0, 0, 0.28),
+    0 1px 3px rgba(0, 0, 0, 0.18);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+}
+
+.macos-desktop-root.theme-white .mac-ambient-dock-pill {
+  color: rgba(20, 21, 26, 0.86);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.78) 0%,
+    rgba(255, 255, 255, 0.58) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.84);
+  box-shadow:
+    inset 0 1px 0.5px var(--tahoe-dock-specular),
+    0 0 0 0.5px rgba(0, 0, 0, 0.08),
+    0 8px 22px rgba(0, 0, 0, 0.12);
+}
+
+/* Narrow touch viewports always show the scrollable Dock directly. */
+@media (max-width: 720px) {
+  .macos-desktop-root [data-dock-edge-sensor],
+  .macos-desktop-root [data-testid="ambient-dock-pill"] {
+    display: none !important;
+  }
 }
 
 /* Labels: a glass capsule above the (possibly magnified) icon. */
@@ -885,6 +955,7 @@
     transition: none;
   }
 
+  .macos-desktop-root[data-dock-autohide="true"] .mac-dock,
   .macos-desktop-root .mac-dock .dock-item,
   .macos-desktop-root .mac-dock .dock-item-inner,
   .macos-desktop-root .mac-dock::before {
@@ -931,6 +1002,7 @@
   .macos-desktop-root.macos-desktop-root
     .mac-menu-dropdown.mac-menu-dropdown.mac-menu-dropdown,
   .macos-desktop-root.macos-desktop-root .mac-dock.mac-dock::before,
+  .macos-desktop-root .mac-ambient-dock-pill,
   .macos-desktop-root .mac-dock .dock-item[data-label]::before,
   .macos-desktop-root .mac-launchpad .mac-launchpad-search {
     background-color: var(--liquid-film-base, #f6f6f8) !important;
@@ -966,7 +1038,8 @@
     border-color: var(--echo-line-strong) !important;
   }
 
-  .macos-desktop-root:not([data-liquid-native="ready"]) .mac-dock::before {
+  .macos-desktop-root:not([data-liquid-native="ready"]) .mac-dock::before,
+  .macos-desktop-root .mac-ambient-dock-pill {
     border-color: var(--echo-line-strong) !important;
   }
 
