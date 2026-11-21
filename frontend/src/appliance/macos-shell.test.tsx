@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { BotIcon, FolderIcon, GlobeIcon } from "lucide-react";
 import { describe, expect, it, vi } from "vitest";
@@ -20,6 +20,7 @@ import {
   MacSpotlight,
   MacSystemActionDialog,
   MacWorkspaceDropdown,
+  launchpadGridFor,
   type MacShellApp,
 } from "./macos-shell";
 import { DEFAULT_LIQUID_GLASS_TUNING } from "./liquid-glass-settings";
@@ -479,6 +480,97 @@ describe("Echo desktop shell", () => {
 
     expect(screen.getByRole("button", { name: "文件" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "工作台" })).toBeNull();
+  });
+
+  it("closes Launchpad with Escape, after clearing a search first", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(<MacLaunchpad open apps={apps} onClose={onClose} />);
+
+    await user.type(screen.getByRole("textbox", { name: "搜索应用" }), "文件");
+    await user.keyboard("{Escape}");
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole("textbox", { name: "搜索应用" })).toHaveValue("");
+
+    await user.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("closes Launchpad from the wallpaper but not from an app tile", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const onOpen = vi.fn();
+    render(
+      <MacLaunchpad
+        open
+        apps={[{ ...apps[0]!, onOpen }, apps[1]!]}
+        onClose={onClose}
+      />,
+    );
+
+    expect(screen.getByRole("dialog", { name: "应用库" })).toBeInTheDocument();
+    await user.click(screen.getByRole("textbox", { name: "搜索应用" }));
+    expect(onClose).not.toHaveBeenCalled();
+
+    await user.click(document.querySelector(".mac-launchpad-backdrop")!);
+    expect(onClose).toHaveBeenCalledOnce();
+
+    await user.click(screen.getByRole("button", { name: "工作台" }));
+    expect(onOpen).toHaveBeenCalledOnce();
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it("pages a long Launchpad with dots and arrow keys", async () => {
+    const user = userEvent.setup();
+    const many: MacShellApp[] = Array.from({ length: 40 }, (_, index) => ({
+      ...apps[1]!,
+      id: `app-${index}`,
+      name: `应用 ${index + 1}`,
+    }));
+    const { columns, rows, perPage } = launchpadGridFor(
+      window.innerWidth,
+      window.innerHeight,
+    );
+    expect(perPage).toBe(columns * rows);
+    render(<MacLaunchpad open apps={many} onClose={vi.fn()} />);
+
+    const pages = Math.ceil(many.length / perPage);
+    const dots = screen.getAllByRole("button", { name: /^第 \d+ 页$/ });
+    expect(dots).toHaveLength(pages);
+    expect(dots[0]).toHaveAttribute("aria-current", "page");
+    // Only the current page is exposed; the rest wait off-screen, inert.
+    expect(screen.getAllByRole("button", { name: /^应用 \d+$/ })).toHaveLength(
+      perPage,
+    );
+
+    await user.click(dots[1]!);
+    expect(dots[1]).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("button", { name: `应用 ${perPage + 1}` })).toBe(
+      screen.getAllByRole("button", { name: /^应用 \d+$/ })[0],
+    );
+
+    await user.keyboard("{ArrowLeft}");
+    expect(dots[0]).toHaveAttribute("aria-current", "page");
+  });
+
+  it("uses seven Launchpad columns on a wide screen and fewer when narrow", () => {
+    expect(launchpadGridFor(1600, 1000).columns).toBe(7);
+    expect(launchpadGridFor(1100, 800).columns).toBe(6);
+    expect(launchpadGridFor(390, 844).columns).toBe(3);
+    expect(launchpadGridFor(1600, 500).rows).toBeGreaterThanOrEqual(2);
+  });
+
+  it("zooms Launchpad out before unmounting it", async () => {
+    const { rerender } = render(
+      <MacLaunchpad open apps={apps} onClose={vi.fn()} />,
+    );
+    rerender(<MacLaunchpad open={false} apps={apps} onClose={vi.fn()} />);
+
+    const dialog = screen.getByRole("dialog", { name: "应用库" });
+    expect(dialog).toHaveAttribute("data-state", "closed");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "应用库" })).toBeNull(),
+    );
   });
 
   it("toggles Wi-Fi in Control Center", async () => {

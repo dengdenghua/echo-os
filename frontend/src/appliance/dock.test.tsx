@@ -1,20 +1,41 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { Dock, DockItem, dockTrackOverflow } from "./dock";
+import {
+  DOCK_MAX_SCALE,
+  Dock,
+  DockItem,
+  dockMagnification,
+  dockTrackOverflow,
+} from "./dock";
 
 describe("Dock", () => {
-  it("keeps icon geometry untouched during pointer movement", () => {
-    const renderDock = () => (
-      <Dock className="mac-dock">
-        <DockItem title="文件">文件</DockItem>
-        <DockItem title="应用库">应用库</DockItem>
-      </Dock>
-    );
-    const { rerender } = render(renderDock());
+  const renderDock = (props: { magnification?: boolean } = {}) => (
+    <Dock className="mac-dock" {...props}>
+      <DockItem title="文件">文件</DockItem>
+      <DockItem title="应用库">应用库</DockItem>
+    </Dock>
+  );
+
+  /** Deterministic jsdom geometry: 62px icons, 5px gap, 7px + 1px chrome. */
+  function renderSizedDock(props: { magnification?: boolean } = {}) {
+    const view = render(renderDock(props));
     const nav = screen.getByRole("navigation");
-    const items = screen.getAllByRole("button");
-    const inners = nav.querySelectorAll<HTMLElement>(".dock-item-inner");
+    nav.style.columnGap = "5px";
+    nav.style.paddingLeft = "7px";
+    nav.style.paddingRight = "7px";
+    nav.style.borderLeftWidth = "1px";
+    nav.style.borderRightWidth = "1px";
+    nav.querySelectorAll<HTMLElement>(".dock-item-inner").forEach((inner) => {
+      inner.style.width = "62px";
+    });
+    // Re-run the layout measurement after assigning deterministic sizes.
+    view.rerender(renderDock(props));
+    return { nav, items: screen.getAllByRole("button") };
+  }
+
+  it("measures a resting glass width from the unscaled icons", () => {
+    const { nav } = renderSizedDock();
     const lens = nav.querySelector<HTMLElement>(".mac-dock-lens");
 
     expect(lens).toHaveAttribute("aria-hidden", "true");
@@ -22,28 +43,53 @@ describe("Dock", () => {
       "src",
       "/echo/wallpaper-echo-2560.webp",
     );
+    expect(nav.style.getPropertyValue("--dock-glass-width")).toBe("145px");
+  });
 
-    nav.style.columnGap = "5px";
-    nav.style.paddingLeft = "7px";
-    nav.style.paddingRight = "7px";
-    nav.style.borderLeftWidth = "1px";
-    nav.style.borderRightWidth = "1px";
-    inners.forEach((inner) => {
-      inner.style.width = "62px";
-    });
-    // Re-run the layout measurement after assigning deterministic jsdom sizes.
-    rerender(renderDock());
-    const restingGlassWidth = nav.style.getPropertyValue("--dock-glass-width");
+  it("magnifies icons near the pointer and settles back on leave", async () => {
+    const { nav, items } = renderSizedDock();
 
-    fireEvent.pointerMove(nav, { clientX: 27 });
+    // jsdom lays the nav out at x = 0, so the resting row spans -72.5…72.5
+    // and the first icon's resting centre sits at -33.5.
+    fireEvent.pointerMove(nav, { clientX: -33.5, pointerType: "mouse" });
 
+    await waitFor(() => expect(nav).toHaveAttribute("data-magnifying", "true"));
+    expect(items[0]?.style.getPropertyValue("--dock-s")).toBe("1.6000");
+    // One neighbour away (67px) on a three-neighbour cosine falloff.
+    expect(items[1]?.style.getPropertyValue("--dock-s")).toBe("1.4500");
+    // The glass widens by exactly the icons' extra width; its height is CSS.
+    expect(nav.style.getPropertyValue("--dock-glass-width")).toBe("210px");
+
+    fireEvent.pointerLeave(nav);
+
+    expect(nav).not.toHaveAttribute("data-magnifying");
     expect(items[0]?.style.getPropertyValue("--dock-s")).toBe("");
     expect(items[1]?.style.getPropertyValue("--dock-s")).toBe("");
-    expect(inners[0]?.style.getPropertyValue("--dock-lift")).toBe("");
-    expect(nav.style.getPropertyValue("--dock-glass-width")).toBe(
-      restingGlassWidth,
-    );
-    expect(restingGlassWidth).toBe("145px");
+    expect(nav.style.getPropertyValue("--dock-glass-width")).toBe("145px");
+  });
+
+  it.each([
+    ["a touch pointer", {}, "touch"],
+    ["magnification turned off", { magnification: false }, "mouse"],
+  ] as const)("never magnifies for %s", async (_, props, pointerType) => {
+    const { nav, items } = renderSizedDock(props);
+
+    fireEvent.pointerMove(nav, { clientX: -33.5, pointerType });
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+
+    expect(nav).not.toHaveAttribute("data-magnifying");
+    expect(items[0]?.style.getPropertyValue("--dock-s")).toBe("");
+    expect(nav.style.getPropertyValue("--dock-glass-width")).toBe("145px");
+  });
+
+  it("falls off along a raised cosine over three neighbours", () => {
+    expect(dockMagnification(0, 67)).toBeCloseTo(DOCK_MAX_SCALE);
+    expect(dockMagnification(67, 67)).toBeCloseTo(1.45);
+    expect(dockMagnification(-134, 67)).toBeCloseTo(1.15);
+    expect(dockMagnification(201, 67)).toBe(1);
+    expect(dockMagnification(500, 67)).toBe(1);
+    expect(DOCK_MAX_SCALE).toBeGreaterThanOrEqual(1.5);
+    expect(DOCK_MAX_SCALE).toBeLessThanOrEqual(1.7);
   });
 
   it("keeps icon geometry untouched while pressing", () => {
