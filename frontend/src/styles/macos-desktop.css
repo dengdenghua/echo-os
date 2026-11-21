@@ -9187,36 +9187,64 @@ html[data-echo-theme] [data-sonner-toast] [data-description] {
   border: 0;
   background:
     radial-gradient(
-      120% 90% at 18% 0%,
-      rgb(255 255 255 / 0.3),
-      transparent 58%
+      115% 85% at 18% 0%,
+      rgb(255 255 255 / 0.16),
+      transparent 56%
     ),
-    radial-gradient(90% 70% at 85% 110%, rgb(0 0 0 / 0.16), transparent 70%),
-    linear-gradient(150deg, var(--echo-glass-top), var(--echo-glass-base)) !important;
+    radial-gradient(90% 70% at 85% 110%, rgb(0 0 0 / 0.3), transparent 70%),
+    linear-gradient(
+      150deg,
+      var(--echo-glacier-top, #323842),
+      var(--echo-glacier-base, #12151a)
+    ) !important;
   box-shadow:
-    inset 0 1px 1px rgb(255 255 255 / 0.55),
-    inset 0 -1px 1px rgb(0 0 0 / 0.14),
-    0 1px 2px rgb(3 9 25 / 0.2),
-    0 6px 14px rgb(3 9 25 / 0.16) !important;
+    inset 0 1px 1px rgb(255 255 255 / 0.28),
+    inset 0 -1px 1px rgb(0 0 0 / 0.4),
+    0 1px 2px rgb(3 9 25 / 0.28),
+    0 8px 18px rgb(3 9 25 / 0.26) !important;
 }
 
+/* Scheme B (Glacier Obsidian): restrained glowing category dot at top-right. */
 .macos-desktop-root
-  .mac-app-icon[data-icon-source="glass"][data-echo-tone]::before {
-  display: none !important;
-  content: none !important;
+  .mac-app-icon[data-icon-source="glass"][data-echo-tone]::before,
+.macos-desktop-root.mac-liquid-crystal
+  .mac-app-icon[data-icon-source="glass"][data-echo-tone]::before,
+.macos-desktop-root .mac-dock-glass-plate[data-echo-tone]::before {
+  position: absolute !important;
+  top: 14% !important;
+  right: 14% !important;
+  bottom: auto !important;
+  left: auto !important;
+  z-index: 5 !important;
+  display: block !important;
+  width: 11.5% !important;
+  height: 11.5% !important;
+  min-width: 5px;
+  min-height: 5px;
+  content: "" !important;
+  pointer-events: none;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: var(--echo-glass-accent, #c9d1dc) !important;
+  box-shadow:
+    0 0 7px 1px
+      color-mix(in srgb, var(--echo-glass-accent, #c9d1dc) 70%, transparent),
+    0 0 2px rgb(255 255 255 / 0.85) !important;
+  opacity: 0.96 !important;
+  transform: none !important;
 }
 
 .macos-desktop-root
   .mac-app-icon[data-icon-source="glass"]
   .mac-app-icon-gloss {
-  inset: 0 0 52%;
-  opacity: 0.55;
+  inset: 0 0 54%;
+  opacity: 0.28;
 }
 
 .macos-desktop-root
   .mac-app-icon[data-icon-source="glass"]
   .mac-app-icon-specular {
-  opacity: 0.32;
+  opacity: 0.22;
 }
 
 .macos-desktop-root
@@ -9224,8 +9252,8 @@ html[data-echo-theme] [data-sonner-toast] [data-description] {
   .mac-app-icon-object {
   position: relative;
   z-index: 3;
-  width: 80%;
-  height: 80%;
+  width: 82%;
+  height: 82%;
   transition: transform 260ms var(--echo-glass-ease, ease-out);
 }
 
@@ -9303,7 +9331,7 @@ html[data-echo-theme] [data-sonner-toast] [data-description] {
     0 0 20px var(--echo-app-glow) !important;
 }
 
-/* Dock utilities (Downloads, Trash) join the glass family on the same plate. */
+/* Dock utilities (Downloads, Trash) join Scheme B (Glacier Obsidian) too. */
 .mac-dock-glass-plate {
   position: relative;
   display: grid;
@@ -9313,16 +9341,30 @@ html[data-echo-theme] [data-sonner-toast] [data-description] {
   overflow: hidden;
   border-radius: 22%;
   corner-shape: squircle;
+  background:
+    radial-gradient(
+      115% 85% at 18% 0%,
+      rgb(255 255 255 / 0.16),
+      transparent 56%
+    ),
+    radial-gradient(90% 70% at 85% 110%, rgb(0 0 0 / 0.3), transparent 70%),
+    linear-gradient(
+      150deg,
+      var(--echo-glacier-top, #323842),
+      var(--echo-glacier-base, #12151a)
+    ) !important;
   box-shadow:
-    inset 0 1px 1px rgb(255 255 255 / 0.55),
-    inset 0 -1px 1px rgb(0 0 0 / 0.14),
-    0 1px 2px rgb(3 9 25 / 0.2),
-    0 6px 14px rgb(3 9 25 / 0.16);
+    inset 0 1px 1px rgb(255 255 255 / 0.28),
+    inset 0 -1px 1px rgb(0 0 0 / 0.4),
+    0 1px 2px rgb(3 9 25 / 0.28),
+    0 8px 18px rgb(3 9 25 / 0.26);
 }
 
 .mac-dock-glass-plate > img {
-  width: 80%;
-  height: 80%;
+  position: relative;
+  z-index: 3;
+  width: 82%;
+  height: 82%;
   transition: transform 260ms var(--echo-glass-ease, ease-out);
 }
 

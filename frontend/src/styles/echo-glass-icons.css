@@ -1,66 +1,94 @@
-/* Echo Liquid Glass icon family: tone surfaces shared by desktop and TV.
-   Each tone is a top-left → bottom-right sheen with equal perceived weight,
-   so no single app shouts louder than its neighbours. */
+/* Echo Precision Crystal Glass icon family (A+B hybrid):
+   - TV launcher uses Scheme A (Obsidian Jewel): deep low-key jewel tone plates
+     under optically clear crystal objects for distance legibility without candy glare.
+   - Desktop surfaces (Dock, Launchpad, Spotlight, shortcuts) override onto
+     Scheme B (Glacier Obsidian): unified dark graphite glass + top-right accent dot. */
 :root {
-  --echo-glass-brand-top: #7685ff;
-  --echo-glass-brand-base: #3340d8;
-  --echo-glass-ocean-top: #46b0ff;
-  --echo-glass-ocean-base: #1667e0;
-  --echo-glass-lagoon-top: #3fdccb;
-  --echo-glass-lagoon-base: #0c8f9f;
-  --echo-glass-coral-top: #ff8b78;
-  --echo-glass-coral-base: #e0405a;
-  --echo-glass-amber-top: #ffc45f;
-  --echo-glass-amber-base: #ec7a2a;
-  --echo-glass-violet-top: #b58fff;
-  --echo-glass-violet-base: #6a46de;
-  --echo-glass-graphite-top: #a3aec0;
-  --echo-glass-graphite-base: #4a5568;
+  /* Scheme A: Obsidian Jewel surfaces */
+  --echo-glass-brand-top: #3a3f8f;
+  --echo-glass-brand-base: #151842;
+  --echo-glass-brand-accent: #8b96ff;
+
+  --echo-glass-ocean-top: #1d4f86;
+  --echo-glass-ocean-base: #0a1d38;
+  --echo-glass-ocean-accent: #4fb3ff;
+
+  --echo-glass-lagoon-top: #155c63;
+  --echo-glass-lagoon-base: #08232b;
+  --echo-glass-lagoon-accent: #3fe0d0;
+
+  --echo-glass-coral-top: #7a2a3a;
+  --echo-glass-coral-base: #2c0d16;
+  --echo-glass-coral-accent: #ff8a7a;
+
+  --echo-glass-amber-top: #744a1c;
+  --echo-glass-amber-base: #291608;
+  --echo-glass-amber-accent: #ffc46b;
+
+  --echo-glass-violet-top: #4e3282;
+  --echo-glass-violet-base: #1b1038;
+  --echo-glass-violet-accent: #b896ff;
+
+  --echo-glass-graphite-top: #3b414c;
+  --echo-glass-graphite-base: #15181d;
+  --echo-glass-graphite-accent: #c9d1dc;
+
+  /* Scheme B: Glacier Obsidian unified plate */
+  --echo-glacier-top: #323842;
+  --echo-glacier-base: #12151a;
+
   --echo-glass-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 [data-echo-tone="brand"] {
   --echo-glass-top: var(--echo-glass-brand-top);
   --echo-glass-base: var(--echo-glass-brand-base);
+  --echo-glass-accent: var(--echo-glass-brand-accent);
 }
 [data-echo-tone="ocean"] {
   --echo-glass-top: var(--echo-glass-ocean-top);
   --echo-glass-base: var(--echo-glass-ocean-base);
+  --echo-glass-accent: var(--echo-glass-ocean-accent);
 }
 [data-echo-tone="lagoon"] {
   --echo-glass-top: var(--echo-glass-lagoon-top);
   --echo-glass-base: var(--echo-glass-lagoon-base);
+  --echo-glass-accent: var(--echo-glass-lagoon-accent);
 }
 [data-echo-tone="coral"] {
   --echo-glass-top: var(--echo-glass-coral-top);
   --echo-glass-base: var(--echo-glass-coral-base);
+  --echo-glass-accent: var(--echo-glass-coral-accent);
 }
 [data-echo-tone="amber"] {
   --echo-glass-top: var(--echo-glass-amber-top);
   --echo-glass-base: var(--echo-glass-amber-base);
+  --echo-glass-accent: var(--echo-glass-amber-accent);
 }
 [data-echo-tone="violet"] {
   --echo-glass-top: var(--echo-glass-violet-top);
   --echo-glass-base: var(--echo-glass-violet-base);
+  --echo-glass-accent: var(--echo-glass-violet-accent);
 }
 [data-echo-tone="graphite"] {
   --echo-glass-top: var(--echo-glass-graphite-top);
   --echo-glass-base: var(--echo-glass-graphite-base);
+  --echo-glass-accent: var(--echo-glass-graphite-accent);
 }
 
-/* The tone plate: base gradient, a soft top-left bloom and a glass rim. */
+/* Scheme A surface (TV tiles & starter chips): deep obsidian jewel glass. */
 .echo-glass-surface {
   background:
     radial-gradient(
-      120% 90% at 18% 0%,
-      rgb(255 255 255 / 0.28),
-      transparent 58%
+      115% 85% at 18% 0%,
+      rgb(255 255 255 / 0.18),
+      transparent 56%
     ),
-    radial-gradient(90% 70% at 85% 110%, rgb(0 0 0 / 0.16), transparent 70%),
+    radial-gradient(90% 70% at 85% 110%, rgb(0 0 0 / 0.28), transparent 70%),
     linear-gradient(150deg, var(--echo-glass-top), var(--echo-glass-base));
   box-shadow:
-    inset 0 1px 1px rgb(255 255 255 / 0.55),
-    inset 0 -1px 1px rgb(0 0 0 / 0.14);
+    inset 0 1px 1px rgb(255 255 255 / 0.34),
+    inset 0 -1px 1px rgb(0 0 0 / 0.36);
 }
 
 .echo-glass-object {
@@ -68,6 +96,6 @@
   object-fit: contain;
   pointer-events: none;
   user-select: none;
-  filter: drop-shadow(0 0.06em 0.08em rgb(4 12 34 / 0.22));
+  filter: drop-shadow(0 0.06em 0.1em rgb(0 0 0 / 0.35));
   -webkit-user-drag: none;
 }
