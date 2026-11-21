@@ -1,5 +1,5 @@
 /* TV tiles show full-bleed scene artwork (public/tv/tiles) with a thin
-   optical rim, the way Apple TV app tiles read as pictures, not badges. */
+   optical rim, the way tvOS app tiles read as pictures, not badges. */
 .tv-tile-art {
   position: absolute;
   inset: 0;
@@ -41,7 +41,7 @@
   height: 100%;
   max-width: none;
   object-fit: cover;
-  transition: transform 420ms var(--echo-glass-ease, ease-out);
+  transition: transform 460ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .tv-shortcut-art:has(.tv-tile-art) {
@@ -73,11 +73,21 @@
   display: none;
 }
 
+/* Fake layered parallax: on focus the artwork is slightly enlarged and
+   counter-shifts against the tilt (--tv-shift-x/y, set from the pointer). */
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .echo-tv[data-reduce-motion="false"]
-    :is(button:hover, button:focus)
+  .echo-tv:not([data-reduce-motion="true"]) button:focus .tv-tile-object {
+    transform: translate3d(
+        calc(var(--tv-shift-x, 0) * 1px),
+        calc(var(--tv-shift-y, 0) * 1px),
+        0
+      )
+      scale(1.08);
+  }
+  .echo-tv:not([data-reduce-motion="true"])
+    button[data-pointer]:focus
     .tv-tile-object {
-    transform: scale(1.06);
+    transition-duration: 180ms;
   }
 }
 

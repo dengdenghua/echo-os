@@ -1,4 +1,12 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -56,14 +64,158 @@ const apps = [
 export type TVHomeAction = (typeof apps)[number]["id"];
 
 const shortcuts = [
-  { id: "search", label: "影片搜索" },
-  { id: "file", label: "本地播放" },
-  { id: "wallpaper", label: "壁纸" },
-  { id: "device", label: "声音与设备" },
-  { id: "sources", label: "媒体来源" },
-  { id: "plugins", label: "插件中心" },
+  {
+    id: "search",
+    label: "影片搜索",
+    description: "按片名、演员或年份找到想看的影片。",
+  },
+  { id: "file", label: "本地播放", description: "直接播放设备上的视频文件。" },
+  { id: "wallpaper", label: "壁纸", description: "为大屏换一张喜欢的背景。" },
+  {
+    id: "device",
+    label: "声音与设备",
+    description: "调整音量、声音输出与已连接的设备。",
+  },
+  {
+    id: "sources",
+    label: "媒体来源",
+    description: "管理影片所在的文件夹与网络共享。",
+  },
+  { id: "plugins", label: "插件中心", description: "为 Echo 添加更多能力。" },
 ] as const;
 export type TVShortcutAction = (typeof shortcuts)[number]["id"];
+
+/** Top-shelf scene shown while each home tile has focus. */
+const shelfScenes: Record<string, string> = {
+  echo: "/tv/echo-cove.webp",
+  library: "/tv/shelf-library.webp",
+  knowledge: "/tv/shelf-knowledge.webp",
+  apps: "/tv/shelf-apps.webp",
+  computer: "/tv/shelf-computer.webp",
+  settings: "/tv/shelf-settings.webp",
+  search: "/tv/shelf-search.webp",
+  file: "/tv/shelf-file.webp",
+  wallpaper: "/tv/shelf-wallpaper.webp",
+  device: "/tv/shelf-device.webp",
+  sources: "/tv/shelf-sources.webp",
+  plugins: "/tv/shelf-plugins.webp",
+};
+
+/**
+ * Crossfading top-shelf scenes. Each visited scene keeps a stable DOM node
+ * (so CSS transitions are never restarted by reordering); the newest scene
+ * gets the highest z-index and fades in over the previous one.
+ */
+function ShelfScenes({ scene }: { scene: string }) {
+  const [layers, setLayers] = useState(() => [{ id: scene, z: 1 }]);
+  const top = Math.max(...layers.map((layer) => layer.z));
+  const current = layers.find((layer) => layer.id === scene);
+  if (!current || current.z !== top)
+    setLayers((previous) => {
+      const z = Math.max(...previous.map((layer) => layer.z)) + 1;
+      return previous.some((layer) => layer.id === scene)
+        ? previous.map((layer) =>
+            layer.id === scene ? { ...layer, z } : layer,
+          )
+        : [...previous, { id: scene, z }];
+    });
+  return (
+    <div className="tv-shelf-scenes" aria-hidden="true">
+      {layers.map((layer) => (
+        <span
+          key={layer.id}
+          className="tv-shelf-scene"
+          data-scene={layer.id}
+          data-active={layer.id === scene || undefined}
+          style={
+            {
+              zIndex: layer.z,
+              "--scene-art": shelfScenes[layer.id]
+                ? `url("${shelfScenes[layer.id]}")`
+                : undefined,
+            } as CSSProperties
+          }
+        />
+      ))}
+    </div>
+  );
+}
+
+/* tvOS-style focus: the focused tile tilts toward the pointer, a specular
+   sheen follows it and the artwork counter-shifts for parallax. Values are
+   written as CSS variables at most once per animation frame. */
+const pointerAt = new WeakMap<HTMLElement, { x: number; y: number }>();
+const tiltFrame = new WeakMap<HTMLElement, number>();
+const TILT_DEG = 8;
+const SHIFT_PX = 5;
+
+function motionReduced(element: HTMLElement) {
+  return (
+    element.closest<HTMLElement>(".echo-tv")?.dataset.reduceMotion === "true" ||
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
+function trackTilt(button: HTMLElement, x: number, y: number) {
+  pointerAt.set(button, { x, y });
+  if (tiltFrame.has(button)) return;
+  tiltFrame.set(
+    button,
+    requestAnimationFrame(() => {
+      tiltFrame.delete(button);
+      const point = pointerAt.get(button);
+      if (!point || !button.isConnected || !button.hasAttribute("data-pointer"))
+        return;
+      const surface = button.firstElementChild;
+      const box = button.getBoundingClientRect();
+      const width =
+        (surface instanceof HTMLElement && surface.offsetWidth) || box.width;
+      const height =
+        (surface instanceof HTMLElement && surface.offsetHeight) || box.height;
+      if (!width || !height) return;
+      const clamp = (value: number) => Math.min(1, Math.max(0, value));
+      const px = clamp((point.x - box.left) / width);
+      const py = clamp((point.y - box.top) / height);
+      const nx = px * 2 - 1,
+        ny = py * 2 - 1;
+      const style = button.style;
+      style.setProperty("--tv-tilt-x", (-ny * TILT_DEG).toFixed(2));
+      style.setProperty("--tv-tilt-y", (nx * TILT_DEG).toFixed(2));
+      style.setProperty("--tv-sheen-x", `${(px * 100).toFixed(1)}%`);
+      style.setProperty("--tv-sheen-y", `${(py * 100).toFixed(1)}%`);
+      style.setProperty("--tv-shift-x", (-nx * SHIFT_PX).toFixed(2));
+      style.setProperty("--tv-shift-y", (-ny * SHIFT_PX).toFixed(2));
+    }),
+  );
+}
+
+function resetTilt(button: HTMLElement) {
+  const frame = tiltFrame.get(button);
+  if (frame !== undefined) cancelAnimationFrame(frame);
+  tiltFrame.delete(button);
+  pointerAt.delete(button);
+  button.removeAttribute("data-pointer");
+  for (const name of [
+    "--tv-tilt-x",
+    "--tv-tilt-y",
+    "--tv-sheen-x",
+    "--tv-sheen-y",
+    "--tv-shift-x",
+    "--tv-shift-y",
+  ])
+    button.style.removeProperty(name);
+}
+
+function pointTile(event: ReactPointerEvent<HTMLButtonElement>) {
+  if (event.pointerType !== "mouse" && event.pointerType !== "pen") return;
+  const button = event.currentTarget;
+  // Like the tvOS focus engine, the pointer moves focus. Synthetic moves
+  // (sent after scrolling) carry no movement and must not steal focus.
+  if (document.activeElement !== button && (event.movementX || event.movementY))
+    button.focus({ preventScroll: true });
+  button.setAttribute("data-pointer", "");
+  if (!motionReduced(button)) trackTilt(button, event.clientX, event.clientY);
+}
 
 export type TVShelfItem = {
   key: string;
@@ -311,6 +463,19 @@ export function TVHome({
     setExpanded(false);
   };
   const title = label(shelfTile);
+  const shelfShortcut = shortcuts.find((x) => x.id === shelfTile);
+  const scene = feature ? "media" : shelfTile;
+  useEffect(() => {
+    // Warm the scene cache so focus changes crossfade without a blank frame.
+    const timer = window.setTimeout(() => {
+      for (const src of Object.values(shelfScenes)) {
+        const image = new Image();
+        image.decoding = "async";
+        image.src = src;
+      }
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, []);
   const actionLabel = feature
     ? feature.kind === "photo"
       ? "打开照片"
@@ -382,9 +547,9 @@ export function TVHome({
           setFocusLight(e.currentTarget, e.relatedTarget);
           select(e.currentTarget);
         }}
-        onPointerMove={(e) => {
-          if (e.pointerType === "mouse" && top) select(e.currentTarget);
-        }}
+        onPointerMove={pointTile}
+        onPointerLeave={(e) => resetTilt(e.currentTarget)}
+        onBlur={(e) => resetTilt(e.currentTarget)}
         onContextMenu={(e) => {
           e.preventDefault();
           focusId.current = id;
@@ -502,6 +667,7 @@ export function TVHome({
           });
       }}
     >
+      <ShelfScenes scene={scene} />
       <div className="tv-home-lead">
         <div
           className="tv-top-shelf"
@@ -560,7 +726,10 @@ export function TVHome({
                 {feature.kind === "photo" ? "最近照片" : "影视库"}
               </span>
             )}
-            <h1 className="tv-shelf-title">
+            <h1
+              key={"title:" + (feature ? feature.key : shelfTile)}
+              className="tv-shelf-title"
+            >
               {feature ? displayName(feature.name) : title}
             </h1>
             {feature ? (
@@ -571,9 +740,12 @@ export function TVHome({
                 </p>
               )
             ) : (
-              <p className="tv-shelf-description">
+              <p
+                key={"description:" + shelfTile}
+                className="tv-shelf-description"
+              >
                 {shelfTile !== selected
-                  ? ""
+                  ? (shelfShortcut?.description ?? "")
                   : app.id === "echo" && unavailable
                     ? "暂时无法连接设备服务"
                     : app.description}
