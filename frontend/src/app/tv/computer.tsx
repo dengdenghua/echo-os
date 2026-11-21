@@ -38,10 +38,12 @@ export async function computerRequest<T>(
 export function TVComputer({
   onClose,
   onThread,
+  onOpenDesktop,
   covered = false,
 }: {
   onClose: () => void;
   onThread: (id: string) => void;
+  onOpenDesktop?: () => void;
   covered?: boolean;
 }) {
   const [state, setState] = useState<ComputerState | null>(null);
@@ -457,8 +459,26 @@ export function TVComputer({
             ) : (
               <div className="tv-computer-empty">
                 <Monitor />
-                <p>同一台 Echo OS，独立工作窗口</p>
-                <small>关闭窗口不结束任务；停止会话保留资料。</small>
+                <p>
+                  {error || connectionError || "同一台 Echo OS，独立工作窗口"}
+                </p>
+                <small>
+                  {error || connectionError
+                    ? "当前设备未检测到 Linux 独立工作会话环境，可直接进入办公模式桌面使用全部功能。"
+                    : "关闭窗口不结束任务；停止会话保留资料。"}
+                </small>
+                {onOpenDesktop && (error || connectionError) && (
+                  <button
+                    type="button"
+                    data-tv-focus
+                    onClick={() => {
+                      onClose();
+                      onOpenDesktop();
+                    }}
+                  >
+                    进入办公模式桌面
+                  </button>
+                )}
               </div>
             )}
             {steering && human && (

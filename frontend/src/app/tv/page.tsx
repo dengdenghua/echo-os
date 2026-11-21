@@ -781,6 +781,7 @@ function TVWorkspace({ actor }: { actor: string }) {
         <TVComputer
           covered={agent || controls || Boolean(media || photoSelection)}
           onClose={() => setComputer(false)}
+          onOpenDesktop={openDesktopMode}
           onThread={(id) => {
             selectThread(id);
             setAgent(true);
