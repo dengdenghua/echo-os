@@ -906,7 +906,7 @@ export function IntentDesktopSurface({
               "mt-6 w-full rounded-[22px] border p-4 backdrop-blur-2xl transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] focus-within:-translate-y-0.5 focus-within:ring-2 focus-within:ring-core/30",
               mode === "workspace" && "mt-0",
               theme === "theme-white"
-                ? "border-white/75 bg-white/74 text-foreground shadow-[inset_0_1px_1px_rgba(255,255,255,0.95),inset_0_-1px_0_rgba(15,23,42,0.06),0_24px_54px_-16px_rgba(12,28,52,0.22)] focus-within:border-white focus-within:bg-white/84"
+                ? "border-white/75 bg-white/74 text-foreground shadow-[inset_0_1px_1px_rgba(255,255,255,0.95),inset_0_-1px_0_rgba(0,0,0,0.06),0_24px_54px_-16px_rgba(12,28,52,0.22)] focus-within:border-white focus-within:bg-white/84"
                 : "border-white/16 bg-card/78 text-foreground shadow-[inset_0_1px_1px_rgba(255,255,255,0.18),0_26px_60px_-14px_rgba(0,0,0,0.62)] focus-within:border-white/28 focus-within:bg-card/88",
             )}
           >
