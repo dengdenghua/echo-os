@@ -213,7 +213,9 @@ export function DockItem({
       data-liquid-icon
       onClick={onClick}
       onContextMenu={onContextMenu}
-      title={title}
+      // A frosted label pill (CSS ::before) replaces the native tooltip so the
+      // Dock and the TV launcher label their apps the same way.
+      data-label={title}
       aria-label={title}
       className={`dock-item ${className ?? ""}`}
     >

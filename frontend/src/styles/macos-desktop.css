@@ -9172,3 +9172,133 @@ html[data-echo-theme] [data-sonner-toast] [data-description] {
     margin-top: 8px;
   }
 }
+
+/* --------------------------------------------------------------------------
+ * Echo Liquid Glass icon family (core/icons/echo-glass-icons.ts).
+ * A transparent frosted-glass object sits on the shared tone plate; the same
+ * artwork appears in the Dock, Launchpad, Spotlight, desktop and TV launcher.
+ * Declared last and with a tone attribute so it outranks the per-app
+ * graphite artwork rules above.
+ * -------------------------------------------------------------------------- */
+.macos-desktop-root .mac-app-icon[data-icon-source="glass"][data-echo-tone],
+.macos-desktop-root.mac-liquid-crystal
+  .mac-app-icon[data-icon-source="glass"][data-echo-tone] {
+  overflow: hidden;
+  border: 0;
+  background:
+    radial-gradient(
+      120% 90% at 18% 0%,
+      rgb(255 255 255 / 0.3),
+      transparent 58%
+    ),
+    radial-gradient(90% 70% at 85% 110%, rgb(0 0 0 / 0.16), transparent 70%),
+    linear-gradient(150deg, var(--echo-glass-top), var(--echo-glass-base)) !important;
+  box-shadow:
+    inset 0 1px 1px rgb(255 255 255 / 0.55),
+    inset 0 -1px 1px rgb(0 0 0 / 0.14),
+    0 1px 2px rgb(3 9 25 / 0.2),
+    0 6px 14px rgb(3 9 25 / 0.16) !important;
+}
+
+.macos-desktop-root
+  .mac-app-icon[data-icon-source="glass"][data-echo-tone]::before {
+  display: none !important;
+  content: none !important;
+}
+
+.macos-desktop-root
+  .mac-app-icon[data-icon-source="glass"]
+  .mac-app-icon-gloss {
+  inset: 0 0 52%;
+  opacity: 0.55;
+}
+
+.macos-desktop-root
+  .mac-app-icon[data-icon-source="glass"]
+  .mac-app-icon-specular {
+  opacity: 0.32;
+}
+
+.macos-desktop-root
+  .mac-app-icon[data-icon-source="glass"]
+  .mac-app-icon-object {
+  position: relative;
+  z-index: 3;
+  width: 80%;
+  height: 80%;
+  transition: transform 260ms var(--echo-glass-ease, ease-out);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .macos-desktop-root
+    :is(.dock-item:hover, .mac-launchpad-app:hover, .mac-desktop-icon:hover)
+    .mac-app-icon[data-icon-source="glass"]
+    .mac-app-icon-object {
+    transform: translateY(-4%) scale(1.06);
+  }
+}
+
+@media (forced-colors: active) {
+  .macos-desktop-root .mac-app-icon[data-icon-source="glass"] {
+    forced-color-adjust: none;
+  }
+}
+
+/* Dock label pill: the same frosted pill the TV launcher shows on focus. */
+@media (hover: hover) and (min-width: 641px) {
+  .macos-desktop-root .mac-dock .dock-item[data-label]::before {
+    position: absolute;
+    bottom: calc(100% + 14px);
+    left: 50%;
+    z-index: 6;
+    padding: 4px 11px 5px;
+    border: 1px solid rgb(255 255 255 / 0.42);
+    border-radius: 999px;
+    background:
+      linear-gradient(155deg, rgb(255 255 255 / 0.2), rgb(13 22 36 / 0.55)),
+      rgb(22 30 42 / 0.6);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.32),
+      0 8px 22px rgb(3 9 25 / 0.32);
+    color: #f8fbff;
+    content: attr(data-label);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    line-height: 1.2;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-50%, 4px) scale(0.96);
+    transition:
+      opacity 160ms ease,
+      transform 220ms var(--echo-glass-ease, ease-out);
+    backdrop-filter: blur(14px) saturate(150%);
+    -webkit-backdrop-filter: blur(14px) saturate(150%);
+  }
+
+  .macos-desktop-root
+    .mac-dock
+    .dock-item[data-label]:is(:hover, :focus-visible)::before {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+/* Task states on glass icons: a white light replaces the graphite accent. */
+.macos-desktop-root .mac-app-icon[data-icon-source="glass"] {
+  --echo-app-accent: #ffffff;
+  --echo-app-glow: rgb(255 255 255 / 0.4);
+}
+
+.macos-desktop-root
+  .mac-app-icon[data-icon-source="glass"]:is(
+    [data-icon-state="active"],
+    [data-icon-state="thinking"]
+  ) {
+  box-shadow:
+    inset 0 1px 1px rgb(255 255 255 / 0.55),
+    0 0 0 2px rgb(255 255 255 / 0.55),
+    0 6px 14px rgb(3 9 25 / 0.18),
+    0 0 20px var(--echo-app-glow) !important;
+}

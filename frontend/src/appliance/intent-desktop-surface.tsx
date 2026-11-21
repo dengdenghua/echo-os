@@ -43,6 +43,11 @@ import {
   readActorScopedStorageValue,
 } from "@/core/auth/scoped-storage";
 import { formatTimeAgo } from "@/core/utils/datetime";
+import {
+  echoGlassIconSrc,
+  type EchoGlassIcon,
+} from "@/core/icons/echo-glass-icons";
+import "@/styles/echo-glass-icons.css";
 import { AgentPipMonitor, type PipTask } from "./agent-pip-monitor";
 import {
   ACTIVE_TASK_STATUSES,
@@ -202,6 +207,7 @@ const TONE_CHIP: Record<TaskTone, string> = {
 interface IntentExample {
   label: string;
   prompt: string;
+  icon: EchoGlassIcon;
 }
 
 /** 与具体 Agent 无关的起步示例，交给当前选择的 Agent。 */
@@ -209,18 +215,22 @@ const INTENT_EXAMPLES: IntentExample[] = [
   {
     label: "整理下载文件夹",
     prompt: "把下载文件夹里的文件按类型整理归档，完成后告诉我改动了什么",
+    icon: { icon: "folder", tone: "ocean" },
   },
   {
     label: "总结最近的照片",
     prompt: "总结最近一周新增的照片，按地点和人物分组",
+    icon: { icon: "flower", tone: "amber" },
   },
   {
     label: "检查存储健康",
     prompt: "检查存储池和硬盘的健康状况，用通俗的话解释有什么风险",
+    icon: { icon: "drive", tone: "lagoon" },
   },
   {
     label: "写本周周报",
     prompt: "根据我本周完成的任务写一份简洁的周报",
+    icon: { icon: "quill", tone: "violet" },
   },
 ];
 
@@ -1069,8 +1079,20 @@ export function IntentDesktopSurface({
                     type="button"
                     onClick={() => handleApplyExample(example)}
                     title={example.prompt}
-                    className="shrink-0 truncate rounded-full border border-black/5 bg-black/[0.03] px-2.5 py-1 text-[12px] text-muted-foreground transition-colors hover:bg-black/[0.06] hover:text-foreground dark:bg-white/[0.05]"
+                    className="group/chip inline-flex shrink-0 items-center gap-1.5 truncate rounded-full border border-black/5 bg-black/[0.03] py-1 pl-1 pr-2.5 text-[12px] text-muted-foreground transition-all duration-200 hover:-translate-y-px hover:bg-black/[0.06] hover:text-foreground dark:bg-white/[0.05]"
                   >
+                    <span
+                      aria-hidden
+                      data-echo-tone={example.icon.tone}
+                      className="echo-glass-surface grid size-[18px] shrink-0 place-items-center rounded-full"
+                    >
+                      <img
+                        src={echoGlassIconSrc(example.icon.icon)}
+                        alt=""
+                        draggable={false}
+                        className="echo-glass-object size-[15px] transition-transform duration-200 group-hover/chip:scale-110"
+                      />
+                    </span>
                     {example.label}
                   </button>
                 ))}

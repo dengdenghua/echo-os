@@ -51,7 +51,7 @@ const unverifiedAgentHealth = {
 };
 
 describe("Echo desktop shell", () => {
-  it("uses Echo's own artwork for built-in shell apps in every surface", () => {
+  it("uses the Echo Liquid Glass artwork for built-in apps in every surface", () => {
     const { container } = render(
       <MacAppIcon
         icon={GlobeIcon}
@@ -61,9 +61,13 @@ describe("Echo desktop shell", () => {
       />,
     );
 
-    const icon = container.querySelector('[data-icon-source="art"]');
+    const icon = container.querySelector('[data-icon-source="glass"]');
     expect(icon).toBeInTheDocument();
-    expect(icon?.querySelector("svg.echo-app-glyph")).toBeInTheDocument();
+    expect(icon).toHaveAttribute("data-echo-tone", "lagoon");
+    expect(icon?.querySelector("img.mac-app-icon-object")).toHaveAttribute(
+      "src",
+      "/icons/echo/globe.webp",
+    );
     expect(icon?.querySelector(".mac-app-icon-glyph")).not.toBeInTheDocument();
     expect(icon?.querySelector(".mac-app-icon-specular")).toBeInTheDocument();
     expect(
@@ -74,7 +78,7 @@ describe("Echo desktop shell", () => {
     ).toBeNull();
   });
 
-  it("keeps ordinary first-party icons optically clean", () => {
+  it("keeps glass icons free of the graphite family decorations", () => {
     const { container } = render(
       <MacAppIcon
         icon={FolderIcon}
@@ -84,32 +88,21 @@ describe("Echo desktop shell", () => {
     );
 
     const icon = container.querySelector('[data-app-id="system:finder"]');
-    expect(icon).toHaveAttribute("data-echo-family", "true");
-    expect(icon).toHaveAttribute("data-icon-source", "art");
+    expect(icon).toHaveAttribute("data-icon-source", "glass");
+    expect(icon).toHaveAttribute("data-echo-tone", "ocean");
+    expect(icon).not.toHaveAttribute("data-echo-family");
     expect(icon?.querySelector(".mac-app-icon-tech-field")).toBeNull();
-    expect(
-      icon?.querySelector(".mac-app-icon-echo-signal"),
-    ).toBeInTheDocument();
-    expect(
-      icon?.querySelector(".mac-app-icon-optical-rim"),
-    ).toBeInTheDocument();
-    expect(
-      (icon as HTMLElement).style.getPropertyValue("--echo-app-surface"),
-    ).toBe("#16191e");
+    expect(icon?.querySelector(".mac-app-icon-echo-signal")).toBeNull();
+    expect(icon?.querySelector(".mac-app-icon-optical-rim")).toBeNull();
   });
 
-  it("puts every first-party glyph app on the same graphite family tile", () => {
+  it("falls back to the graphite family tile when an app has no glass art", () => {
     const { container } = render(
       <>
         <MacAppIcon
           icon={FolderIcon}
           gradient="linear-gradient(#f8fafc, #cbd5e1)"
           appId="system:launchpad"
-        />
-        <MacAppIcon
-          icon={FolderIcon}
-          gradient="linear-gradient(#6bc9ff, #1d78d4)"
-          appId="system:finder"
         />
         <MacAppIcon
           icon={FolderIcon}
@@ -124,21 +117,35 @@ describe("Echo desktop shell", () => {
         />
       </>,
     );
-    for (const appId of [
-      "system:launchpad",
-      "system:finder",
-      "echo:/workbench/unlisted",
-    ]) {
-      const icon = container.querySelector(`[data-app-id="${appId}"]`);
-      expect(icon).toHaveAttribute("data-echo-family", "true");
-      expect(icon).not.toHaveAttribute("data-echo-surface");
-      expect(
-        (icon as HTMLElement).style.getPropertyValue("--echo-app-surface"),
-      ).toBe("#16191e");
-    }
     expect(
-      container.querySelector('[data-app-id="native:example"]'),
-    ).not.toHaveAttribute("data-echo-family");
+      container.querySelector('[data-app-id="system:launchpad"]'),
+    ).toHaveAttribute("data-icon-source", "glass");
+    const unlisted = container.querySelector(
+      '[data-app-id="echo:/workbench/unlisted"]',
+    );
+    expect(unlisted).toHaveAttribute("data-echo-family", "true");
+    expect(unlisted).not.toHaveAttribute("data-echo-surface");
+    expect(
+      (unlisted as HTMLElement).style.getPropertyValue("--echo-app-surface"),
+    ).toBe("#16191e");
+    const native = container.querySelector('[data-app-id="native:example"]');
+    expect(native).not.toHaveAttribute("data-echo-family");
+    expect(native).toHaveAttribute("data-icon-source", "image");
+  });
+
+  it("falls back to the line glyph if the glass artwork fails to load", () => {
+    const { container } = render(
+      <MacAppIcon
+        icon={FolderIcon}
+        gradient="linear-gradient(#6bc9ff, #1d78d4)"
+        appId="system:settings"
+      />,
+    );
+    const art = container.querySelector("img.mac-app-icon-object")!;
+    fireEvent.error(art);
+    const icon = container.querySelector('[data-app-id="system:settings"]');
+    expect(icon).not.toHaveAttribute("data-icon-source", "glass");
+    expect(icon).toHaveAttribute("data-echo-family", "true");
   });
 
   it("keeps desktop shortcut artwork independent from glass presets", () => {
@@ -182,18 +189,25 @@ describe("Echo desktop shell", () => {
     ).toBeInTheDocument();
   });
 
-  it("reserves the technology field for telemetry applications", () => {
+  it("reserves the technology field for telemetry apps without glass art", () => {
     const { container } = render(
-      <MacAppIcon
-        icon={FolderIcon}
-        gradient="linear-gradient(#46c7df, #1768cf)"
-        appId="echo:/storage-center"
-      />,
+      <>
+        <MacAppIcon
+          icon={FolderIcon}
+          gradient="linear-gradient(#46c7df, #1768cf)"
+          appId="echo:/storage-center"
+        />
+      </>,
     );
 
+    // Storage Center now has dedicated glass artwork, which replaces the
+    // generic telemetry field.
+    expect(
+      container.querySelector('[data-app-id="echo:/storage-center"]'),
+    ).toHaveAttribute("data-icon-source", "glass");
     expect(
       container.querySelector(".mac-app-icon-tech-field"),
-    ).toBeInTheDocument();
+    ).not.toBeInTheDocument();
   });
 
   it("uses the selected desktop wallpaper asset", () => {

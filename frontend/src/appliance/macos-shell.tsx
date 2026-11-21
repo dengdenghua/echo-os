@@ -43,6 +43,11 @@ import {
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import {
+  echoGlassIconForApp,
+  echoGlassIconSrc,
+} from "@/core/icons/echo-glass-icons";
+import "@/styles/echo-glass-icons.css";
 import { EchoMark } from "@/components/brand/echo-mark";
 import { getEchoAppArtwork } from "./echo-app-artworks";
 import type {
@@ -87,9 +92,10 @@ function echoSolidPalette(
 }
 
 /**
- * ECHO family icons: every app sits on the same graphite tile with a snow glyph.
- * Apps are told apart by their glyph, never by colour; colour is reserved for
- * the Echo Core state light (see BRAND.md, "Echo Core 灯语").
+ * Fallback ECHO family tile for apps without Echo Liquid Glass artwork: a
+ * graphite tile with a snow glyph. Apps listed in core/icons/echo-glass-icons
+ * use their glass object on a functional tone surface instead (owner decision,
+ * 2026-11-21: one colourful glass family shared by the desktop and TV).
  */
 const ECHO_GRAPHITE = echoSolidPalette(
   "#16191e",
@@ -185,18 +191,27 @@ export function MacAppIcon({
   state?: MacAppIconState;
   artwork?: ReactNode;
 }) {
-  // Dock、启动台、桌面和 Spotlight 共用同一套原创图形；没有专属图形的应用
-  // 回退到线性图标。
-  const appArtwork = iconUrl ? null : (artwork ?? getEchoAppArtwork(appId));
+  // Dock、启动台、桌面和 Spotlight 共用同一套原创图形。Echo 液态玻璃图标族
+  // (core/icons/echo-glass-icons) 优先；没有玻璃图形的应用回退到原有线性图标。
+  const glassIcon = iconUrl || artwork ? undefined : echoGlassIconForApp(appId);
+  const [glassFailed, setGlassFailed] = useState(false);
+  const showGlass = Boolean(glassIcon) && !glassFailed;
+  const appArtwork =
+    iconUrl || showGlass ? null : (artwork ?? getEchoAppArtwork(appId));
   // Apps that ship their own picture keep it; every glyph app joins the family tile.
-  const echoPalette = iconUrl
-    ? undefined
-    : ((appId ? ECHO_APP_ICON_PALETTES[appId] : undefined) ?? ECHO_GRAPHITE);
+  const echoPalette =
+    iconUrl || showGlass
+      ? undefined
+      : ((appId ? ECHO_APP_ICON_PALETTES[appId] : undefined) ?? ECHO_GRAPHITE);
   const showTechField = appId ? ECHO_TECH_FIELD_APP_IDS.has(appId) : false;
 
   return (
     <span
-      className={cn("mac-app-icon", className)}
+      className={cn(
+        "mac-app-icon",
+        showGlass && "echo-glass-surface",
+        className,
+      )}
       style={
         {
           "--mac-app-gradient": gradient,
@@ -206,7 +221,10 @@ export function MacAppIcon({
         } as CSSProperties
       }
       data-app-id={appId}
-      data-icon-source={iconUrl ? "image" : appArtwork ? "art" : "glyph"}
+      data-icon-source={
+        iconUrl ? "image" : showGlass ? "glass" : appArtwork ? "art" : "glyph"
+      }
+      data-echo-tone={showGlass ? glassIcon?.tone : undefined}
       data-echo-family={echoPalette ? "true" : undefined}
       data-echo-surface={
         echoPalette && isLightSurface(echoPalette.surface) ? "light" : undefined
@@ -234,17 +252,25 @@ export function MacAppIcon({
       <span className="mac-app-icon-gloss" />
       <span className="mac-app-icon-specular" />
       {echoPalette && <span className="mac-app-icon-optical-rim" />}
-      {echoPalette && state === "thinking" && (
+      {(echoPalette || showGlass) && state === "thinking" && (
         <span className="mac-app-icon-thinking-ring" />
       )}
       {iconUrl ? (
         <img src={iconUrl} alt="" className="mac-app-icon-image" />
+      ) : showGlass && glassIcon ? (
+        <img
+          src={echoGlassIconSrc(glassIcon.icon)}
+          alt=""
+          draggable={false}
+          className="mac-app-icon-object echo-glass-object"
+          onError={() => setGlassFailed(true)}
+        />
       ) : appArtwork ? (
         appArtwork
       ) : (
         <Icon className="mac-app-icon-glyph" strokeWidth={1.8} />
       )}
-      {echoPalette && state === "complete" && (
+      {(echoPalette || showGlass) && state === "complete" && (
         <span className="mac-app-icon-complete-badge">
           <CheckCircle2Icon />
         </span>
