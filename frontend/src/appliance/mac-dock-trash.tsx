@@ -1,6 +1,6 @@
 import { type CSSProperties, memo } from "react";
 import { cn } from "@/lib/utils";
-import { echoGlassIconSrc } from "@/core/icons/echo-glass-icons";
+import { EchoVectorIcon } from "@/core/icons/echo-vector-icons";
 import "@/styles/echo-glass-icons.css";
 
 export interface MacDockTrashProps {
@@ -11,8 +11,8 @@ export interface MacDockTrashProps {
 }
 
 /**
- * Echo 废纸篓：液态玻璃图标族里的石墨色调垃圾桶。满时换成桶口露出纸团的
- * 版本，并在右上角显示数量。
+ * Echo 废纸篓：与其余 Dock 应用统一的 macOS 精绘矢量垃圾桶。满时换成桶口露出
+ * 纸团的版本，并在右上角显示数量。
  */
 export const MacDockTrash = memo(function MacDockTrash({
   isFull = false,
@@ -31,15 +31,14 @@ export const MacDockTrash = memo(function MacDockTrash({
       aria-label={full ? `废纸篓 (${itemCount} 项)` : "废纸篓"}
     >
       <span
-        className="mac-dock-glass-plate echo-glass-surface"
+        className="mac-dock-glass-plate"
         data-echo-tone="graphite"
         aria-hidden="true"
       >
-        <img
-          src={echoGlassIconSrc(full ? "trash-full" : "trash")}
-          alt=""
-          draggable={false}
-          className={cn("echo-glass-object", full && "mac-trash-contents")}
+        <EchoVectorIcon
+          icon={full ? "trash-full" : "trash"}
+          variant="square"
+          className="mac-dock-glass-vector"
         />
       </span>
 

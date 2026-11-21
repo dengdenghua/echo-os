@@ -1,11 +1,11 @@
 import { memo } from "react";
 import { cn } from "@/lib/utils";
-import { echoGlassIconSrc } from "@/core/icons/echo-glass-icons";
+import { EchoVectorIcon } from "@/core/icons/echo-vector-icons";
 import "@/styles/echo-glass-icons.css";
 
 /**
- * Downloads stack in the right partition of the Dock: the Echo Liquid Glass
- * tray on the ocean tone plate, matching every other Dock icon.
+ * Downloads stack in the right partition of the Dock, sharing the macOS
+ * precision vector icon family with every other Dock app.
  */
 export const MacDockDownloadsStack = memo(function MacDockDownloadsStack({
   className,
@@ -19,15 +19,14 @@ export const MacDockDownloadsStack = memo(function MacDockDownloadsStack({
       data-dock-stack
     >
       <span
-        className="mac-dock-glass-plate echo-glass-surface"
+        className="mac-dock-glass-plate"
         data-echo-tone="ocean"
         aria-hidden="true"
       >
-        <img
-          src={echoGlassIconSrc("downloads")}
-          alt=""
-          draggable={false}
-          className="echo-glass-object"
+        <EchoVectorIcon
+          icon="downloads"
+          variant="square"
+          className="mac-dock-glass-vector"
         />
       </span>
     </div>

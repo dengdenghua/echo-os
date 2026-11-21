@@ -1,21 +1,30 @@
-import { existsSync } from "node:fs";
-import { resolve } from "node:path";
+import { createElement } from "react";
+import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import {
   ECHO_GLASS_ICON_IDS,
   ECHO_GLASS_TONES,
   TV_TILE_ICONS,
   echoGlassIconForApp,
-  echoGlassIconSrc,
 } from "./echo-glass-icons";
+import { EchoVectorIcon } from "./echo-vector-icons";
 
-// Vitest runs from the frontend root; jsdom rewrites import.meta.url.
-const publicDir = resolve(process.cwd(), "public");
-
-describe("Echo Liquid Glass icon family", () => {
-  it("ships an artwork file for every registered icon", () => {
+describe("Echo precision vector icon family", () => {
+  it("renders a crisp square and wide SVG for every registered icon", () => {
     for (const id of ECHO_GLASS_ICON_IDS) {
-      expect(existsSync(`${publicDir}${echoGlassIconSrc(id)}`), id).toBe(true);
+      const square = render(createElement(EchoVectorIcon, { icon: id }));
+      const squareSvg = square.container.querySelector("svg");
+      expect(squareSvg, `${id} square`).toBeInTheDocument();
+      expect(squareSvg?.getAttribute("viewBox")).toBe("0 0 100 100");
+      square.unmount();
+
+      const wide = render(
+        createElement(EchoVectorIcon, { icon: id, variant: "wide" }),
+      );
+      const wideSvg = wide.container.querySelector("svg");
+      expect(wideSvg, `${id} wide`).toBeInTheDocument();
+      expect(wideSvg?.getAttribute("viewBox")).toBe("0 0 160 96");
+      wide.unmount();
     }
   });
 

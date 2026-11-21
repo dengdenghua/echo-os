@@ -1,5 +1,5 @@
-/* TV tiles draw the shared Echo glass tone plate (styles/echo-glass-icons.css)
-   and centre the transparent glass object on it. */
+/* TV tiles fill the 5:3 card edge-to-edge with the shared Echo precision vector
+   icon suite (core/icons/echo-vector-icons.tsx) and overlay an optical rim. */
 .tv-tile-art {
   position: absolute;
   inset: 0;
@@ -12,12 +12,30 @@
   color: #fff;
 }
 
+.tv-tile-art::after {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  content: "";
+  pointer-events: none;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 1px 0.5px rgb(255 255 255 / 0.58),
+    inset 0 -1px 1px rgb(9 20 40 / 0.16),
+    inset 0 0 0 0.5px rgb(9 20 40 / 0.08);
+}
+
 .echo-tv .tv-tile-art .tv-tile-object {
-  width: auto;
-  height: 86%;
-  max-width: 70%;
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  filter: none;
   transition: transform 260ms var(--echo-glass-ease);
 }
+
 .tv-shortcut-art:has(.tv-tile-art) {
   position: relative;
 }
@@ -30,22 +48,17 @@
   position: relative;
   stroke-width: 1.7;
 }
+
 .tv-tile-art .tv-art-brand {
   background: currentColor;
   mask: url("/images/echo.svg") center / contain no-repeat;
-}
-.tv-tile-art[data-art-unavailable] .tv-art-outline {
-  display: block;
-}
-.tv-tile-art[data-art-unavailable] .tv-tile-object {
-  display: none;
 }
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .echo-tv[data-reduce-motion="false"]
     :is(button:hover, button:focus)
     .tv-tile-object {
-    transform: translateY(-3%) scale(1.06);
+    transform: scale(1.03);
   }
 }
 
@@ -56,6 +69,7 @@
     color: ButtonText;
     box-shadow: none;
   }
+  .echo-tv .tv-tile-art::after,
   .echo-tv .tv-tile-art .tv-tile-object {
     display: none;
   }

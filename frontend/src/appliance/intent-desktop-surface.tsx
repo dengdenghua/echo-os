@@ -43,10 +43,8 @@ import {
   readActorScopedStorageValue,
 } from "@/core/auth/scoped-storage";
 import { formatTimeAgo } from "@/core/utils/datetime";
-import {
-  echoGlassIconSrc,
-  type EchoGlassIcon,
-} from "@/core/icons/echo-glass-icons";
+import type { EchoGlassIcon } from "@/core/icons/echo-glass-icons";
+import { EchoVectorIcon } from "@/core/icons/echo-vector-icons";
 import "@/styles/echo-glass-icons.css";
 import { AgentPipMonitor, type PipTask } from "./agent-pip-monitor";
 import {
@@ -1084,13 +1082,12 @@ export function IntentDesktopSurface({
                     <span
                       aria-hidden
                       data-echo-tone={example.icon.tone}
-                      className="echo-glass-surface grid size-[18px] shrink-0 place-items-center rounded-full"
+                      className="size-[18px] shrink-0 overflow-hidden rounded-[5px] shadow-[0_1px_2px_rgba(9,20,40,0.18)] ring-1 ring-black/5 transition-transform duration-200 group-hover/chip:scale-110"
                     >
-                      <img
-                        src={echoGlassIconSrc(example.icon.icon)}
-                        alt=""
-                        draggable={false}
-                        className="echo-glass-object size-[15px] transition-transform duration-200 group-hover/chip:scale-110"
+                      <EchoVectorIcon
+                        icon={example.icon.icon}
+                        variant="square"
+                        className="block size-full"
                       />
                     </span>
                     {example.label}

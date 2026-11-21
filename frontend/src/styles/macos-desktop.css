@@ -9174,95 +9174,81 @@ html[data-echo-theme] [data-sonner-toast] [data-description] {
 }
 
 /* --------------------------------------------------------------------------
- * Echo Liquid Glass icon family (core/icons/echo-glass-icons.ts).
- * A transparent frosted-glass object sits on the shared tone plate; the same
- * artwork appears in the Dock, Launchpad, Spotlight, desktop and TV launcher.
- * Declared last and with a tone attribute so it outranks the per-app
- * graphite artwork rules above.
+ * Echo precision vector icon family (core/icons/echo-vector-icons.tsx).
+ * Crisp macOS-inspired multi-layer SVGs shared by the Dock, Launchpad,
+ * Spotlight, desktop shortcuts, intent chips, and TV launcher.
+ * Declared last so it outranks the legacy graphite artwork rules above.
  * -------------------------------------------------------------------------- */
 .macos-desktop-root .mac-app-icon[data-icon-source="glass"][data-echo-tone],
 .macos-desktop-root.mac-liquid-crystal
   .mac-app-icon[data-icon-source="glass"][data-echo-tone] {
   overflow: hidden;
-  border: 0;
-  background:
-    radial-gradient(
-      115% 85% at 18% 0%,
-      rgb(255 255 255 / 0.16),
-      transparent 56%
-    ),
-    radial-gradient(90% 70% at 85% 110%, rgb(0 0 0 / 0.3), transparent 70%),
-    linear-gradient(
-      150deg,
-      var(--echo-glacier-top, #323842),
-      var(--echo-glacier-base, #12151a)
-    ) !important;
+  border: 0 !important;
+  background: transparent !important;
   box-shadow:
-    inset 0 1px 1px rgb(255 255 255 / 0.28),
-    inset 0 -1px 1px rgb(0 0 0 / 0.4),
-    0 1px 2px rgb(3 9 25 / 0.28),
-    0 8px 18px rgb(3 9 25 / 0.26) !important;
+    0 1px 2px rgb(9 20 40 / 0.14),
+    0 6px 14px -3px rgb(9 20 40 / 0.22) !important;
 }
 
-/* Scheme B (Glacier Obsidian): restrained glowing category dot at top-right. */
+/* Remove any legacy pseudo-element accents on precision vector tiles. */
 .macos-desktop-root
   .mac-app-icon[data-icon-source="glass"][data-echo-tone]::before,
 .macos-desktop-root.mac-liquid-crystal
   .mac-app-icon[data-icon-source="glass"][data-echo-tone]::before,
 .macos-desktop-root .mac-dock-glass-plate[data-echo-tone]::before {
-  position: absolute !important;
-  top: 14% !important;
-  right: 14% !important;
-  bottom: auto !important;
-  left: auto !important;
-  z-index: 5 !important;
-  display: block !important;
-  width: 11.5% !important;
-  height: 11.5% !important;
-  min-width: 5px;
-  min-height: 5px;
-  content: "" !important;
+  display: none !important;
+  content: none !important;
+}
+
+/* Crisp optical inner rim over the full-bleed vector artwork without dimming porcelain plates. */
+.macos-desktop-root
+  .mac-app-icon[data-icon-source="glass"][data-echo-tone]::after,
+.macos-desktop-root.mac-liquid-crystal
+  .mac-app-icon[data-icon-source="glass"][data-echo-tone]::after,
+.macos-desktop-root .mac-dock-glass-plate::after {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  content: "";
   pointer-events: none;
-  border: 0 !important;
-  border-radius: 999px !important;
-  background: var(--echo-glass-accent, #c9d1dc) !important;
+  border-radius: inherit;
+  background: none !important;
   box-shadow:
-    0 0 7px 1px
-      color-mix(in srgb, var(--echo-glass-accent, #c9d1dc) 70%, transparent),
-    0 0 2px rgb(255 255 255 / 0.85) !important;
-  opacity: 0.96 !important;
-  transform: none !important;
+    inset 0 1px 0.5px rgb(255 255 255 / 0.62),
+    inset 0 -1px 0.5px rgb(9 20 40 / 0.14),
+    inset 0 0 0 0.5px rgb(9 20 40 / 0.08);
+  opacity: 1 !important;
 }
 
 .macos-desktop-root
   .mac-app-icon[data-icon-source="glass"]
   .mac-app-icon-gloss {
-  inset: 0 0 54%;
-  opacity: 0.28;
+  opacity: 0 !important;
 }
 
 .macos-desktop-root
   .mac-app-icon[data-icon-source="glass"]
   .mac-app-icon-specular {
-  opacity: 0.22;
+  opacity: 0.14 !important;
 }
 
 .macos-desktop-root
   .mac-app-icon[data-icon-source="glass"]
-  .mac-app-icon-object {
+  .mac-app-icon-vector {
   position: relative;
-  z-index: 3;
-  width: 82%;
-  height: 82%;
-  transition: transform 260ms var(--echo-glass-ease, ease-out);
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transition: transform 240ms var(--echo-glass-ease, ease-out);
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .macos-desktop-root
     :is(.dock-item:hover, .mac-launchpad-app:hover, .mac-desktop-icon:hover)
     .mac-app-icon[data-icon-source="glass"]
-    .mac-app-icon-object {
-    transform: translateY(-4%) scale(1.06);
+    .mac-app-icon-vector {
+    transform: scale(1.03);
   }
 }
 
@@ -9313,10 +9299,10 @@ html[data-echo-theme] [data-sonner-toast] [data-description] {
   }
 }
 
-/* Task states on glass icons: a white light replaces the graphite accent. */
+/* Task states on vector icons: a crisp white halo indicates active work. */
 .macos-desktop-root .mac-app-icon[data-icon-source="glass"] {
   --echo-app-accent: #ffffff;
-  --echo-app-glow: rgb(255 255 255 / 0.4);
+  --echo-app-glow: rgb(56 152 255 / 0.42);
 }
 
 .macos-desktop-root
@@ -9325,52 +9311,43 @@ html[data-echo-theme] [data-sonner-toast] [data-description] {
     [data-icon-state="thinking"]
   ) {
   box-shadow:
-    inset 0 1px 1px rgb(255 255 255 / 0.55),
-    0 0 0 2px rgb(255 255 255 / 0.55),
-    0 6px 14px rgb(3 9 25 / 0.18),
+    0 0 0 2px rgb(255 255 255 / 0.8),
+    0 6px 14px rgb(9 20 40 / 0.22),
     0 0 20px var(--echo-app-glow) !important;
 }
 
-/* Dock utilities (Downloads, Trash) join Scheme B (Glacier Obsidian) too. */
+/* Dock utilities (Downloads, Trash) share the exact same squircle geometry. */
 .mac-dock-glass-plate {
   position: relative;
-  display: grid;
+  display: block;
   width: 100%;
   height: 100%;
-  place-items: center;
   overflow: hidden;
   border-radius: 22%;
   corner-shape: squircle;
-  background:
-    radial-gradient(
-      115% 85% at 18% 0%,
-      rgb(255 255 255 / 0.16),
-      transparent 56%
-    ),
-    radial-gradient(90% 70% at 85% 110%, rgb(0 0 0 / 0.3), transparent 70%),
-    linear-gradient(
-      150deg,
-      var(--echo-glacier-top, #323842),
-      var(--echo-glacier-base, #12151a)
-    ) !important;
+  background: transparent !important;
   box-shadow:
-    inset 0 1px 1px rgb(255 255 255 / 0.28),
-    inset 0 -1px 1px rgb(0 0 0 / 0.4),
-    0 1px 2px rgb(3 9 25 / 0.28),
-    0 8px 18px rgb(3 9 25 / 0.26);
+    0 1px 2px rgb(9 20 40 / 0.14),
+    0 6px 14px -3px rgb(9 20 40 / 0.22);
 }
 
-.mac-dock-glass-plate > img {
+.mac-dock-trash .mac-dock-glass-plate > .mac-dock-glass-vector,
+.mac-dock-stack-folder .mac-dock-glass-plate > .mac-dock-glass-vector,
+.mac-dock-glass-plate > .mac-dock-glass-vector {
   position: relative;
-  z-index: 3;
-  width: 82%;
-  height: 82%;
-  transition: transform 260ms var(--echo-glass-ease, ease-out);
+  z-index: 2;
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  overflow: hidden;
+  filter: none !important;
+  transition: transform 240ms var(--echo-glass-ease, ease-out);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .mac-dock .dock-item:hover .mac-dock-glass-plate > img {
-    transform: translateY(-4%) scale(1.06);
+  .mac-dock .dock-item:hover .mac-dock-glass-plate > .mac-dock-glass-vector {
+    transform: scale(1.03);
+    filter: none !important;
   }
 }
 

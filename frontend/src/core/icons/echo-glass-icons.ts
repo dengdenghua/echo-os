@@ -1,10 +1,11 @@
 /**
- * Echo Liquid Glass icon family — one set of artwork for every surface.
+ * Echo precision vector icon family — one set of macOS-inspired artwork for
+ * every surface.
  *
- * Each icon is a transparent frosted-glass object (public/icons/echo/*.webp)
- * placed on a tone surface drawn in CSS (styles/echo-glass-icons.css). The
- * Dock, Launchpad, Spotlight, desktop shortcuts and the TV launcher all read
- * this registry, so one edit here re-tones every place an app appears.
+ * Each icon is rendered by `<EchoVectorIcon />` (`echo-vector-icons.tsx`) in
+ * either square (`1:1`, Dock / Launchpad / Spotlight / shortcuts / intent
+ * chips) or wide (`5:3`, TV launcher) proportions. Every surface reads this
+ * registry, so one edit here re-tones every place an app appears.
  *
  * Tones group apps by job rather than decoration:
  *   brand    Echo itself, AI work and the app hub
@@ -66,10 +67,6 @@ export const ECHO_GLASS_ICON_IDS = [
 export type EchoGlassIconId = (typeof ECHO_GLASS_ICON_IDS)[number];
 
 export type EchoGlassIcon = { icon: EchoGlassIconId; tone: EchoGlassTone };
-
-export function echoGlassIconSrc(icon: EchoGlassIconId): string {
-  return `/icons/echo/${icon}.webp`;
-}
 
 const glass = (icon: EchoGlassIconId, tone: EchoGlassTone): EchoGlassIcon => ({
   icon,

@@ -51,7 +51,7 @@ const unverifiedAgentHealth = {
 };
 
 describe("Echo desktop shell", () => {
-  it("uses the Echo Liquid Glass artwork for built-in apps in every surface", () => {
+  it("uses the Echo precision vector artwork for built-in apps in every surface", () => {
     const { container } = render(
       <MacAppIcon
         icon={GlobeIcon}
@@ -64,10 +64,7 @@ describe("Echo desktop shell", () => {
     const icon = container.querySelector('[data-icon-source="glass"]');
     expect(icon).toBeInTheDocument();
     expect(icon).toHaveAttribute("data-echo-tone", "lagoon");
-    expect(icon?.querySelector("img.mac-app-icon-object")).toHaveAttribute(
-      "src",
-      "/icons/echo/globe.webp",
-    );
+    expect(icon?.querySelector("svg.mac-app-icon-vector")).toBeInTheDocument();
     expect(icon?.querySelector(".mac-app-icon-glyph")).not.toBeInTheDocument();
     expect(icon?.querySelector(".mac-app-icon-specular")).toBeInTheDocument();
     expect(
@@ -131,21 +128,6 @@ describe("Echo desktop shell", () => {
     const native = container.querySelector('[data-app-id="native:example"]');
     expect(native).not.toHaveAttribute("data-echo-family");
     expect(native).toHaveAttribute("data-icon-source", "image");
-  });
-
-  it("falls back to the line glyph if the glass artwork fails to load", () => {
-    const { container } = render(
-      <MacAppIcon
-        icon={FolderIcon}
-        gradient="linear-gradient(#6bc9ff, #1d78d4)"
-        appId="system:settings"
-      />,
-    );
-    const art = container.querySelector("img.mac-app-icon-object")!;
-    fireEvent.error(art);
-    const icon = container.querySelector('[data-app-id="system:settings"]');
-    expect(icon).not.toHaveAttribute("data-icon-source", "glass");
-    expect(icon).toHaveAttribute("data-echo-family", "true");
   });
 
   it("keeps desktop shortcut artwork independent from glass presets", () => {

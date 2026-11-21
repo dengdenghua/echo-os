@@ -43,10 +43,8 @@ import {
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import {
-  echoGlassIconForApp,
-  echoGlassIconSrc,
-} from "@/core/icons/echo-glass-icons";
+import { echoGlassIconForApp } from "@/core/icons/echo-glass-icons";
+import { EchoVectorIcon } from "@/core/icons/echo-vector-icons";
 import "@/styles/echo-glass-icons.css";
 import { EchoMark } from "@/components/brand/echo-mark";
 import { getEchoAppArtwork } from "./echo-app-artworks";
@@ -191,11 +189,10 @@ export function MacAppIcon({
   state?: MacAppIconState;
   artwork?: ReactNode;
 }) {
-  // Dock、启动台、桌面和 Spotlight 共用同一套原创图形。Echo 液态玻璃图标族
-  // (core/icons/echo-glass-icons) 优先；没有玻璃图形的应用回退到原有线性图标。
+  // Dock、启动台、桌面和 Spotlight 共用同一套 macOS 风格精绘矢量图标。
+  // 没有注册图标的应用回退到原有线性图标。
   const glassIcon = iconUrl || artwork ? undefined : echoGlassIconForApp(appId);
-  const [glassFailed, setGlassFailed] = useState(false);
-  const showGlass = Boolean(glassIcon) && !glassFailed;
+  const showGlass = Boolean(glassIcon);
   const appArtwork =
     iconUrl || showGlass ? null : (artwork ?? getEchoAppArtwork(appId));
   // Apps that ship their own picture keep it; every glyph app joins the family tile.
@@ -258,12 +255,10 @@ export function MacAppIcon({
       {iconUrl ? (
         <img src={iconUrl} alt="" className="mac-app-icon-image" />
       ) : showGlass && glassIcon ? (
-        <img
-          src={echoGlassIconSrc(glassIcon.icon)}
-          alt=""
-          draggable={false}
-          className="mac-app-icon-object echo-glass-object"
-          onError={() => setGlassFailed(true)}
+        <EchoVectorIcon
+          icon={glassIcon.icon}
+          variant="square"
+          className="mac-app-icon-vector"
         />
       ) : appArtwork ? (
         appArtwork

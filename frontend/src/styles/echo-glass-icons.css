@@ -1,101 +1,13 @@
-/* Echo Precision Crystal Glass icon family (A+B hybrid):
-   - TV launcher uses Scheme A (Obsidian Jewel): deep low-key jewel tone plates
-     under optically clear crystal objects for distance legibility without candy glare.
-   - Desktop surfaces (Dock, Launchpad, Spotlight, shortcuts) override onto
-     Scheme B (Glacier Obsidian): unified dark graphite glass + top-right accent dot. */
+/* Echo precision vector icon family (core/icons/echo-vector-icons.tsx):
+   Clean macOS / tvOS inspired multi-layer SVGs shared by the Desktop Dock,
+   Launchpad, Spotlight, Desktop shortcuts, Intent starter chips, and TV
+   launcher. Each icon renders its own curated ceramic/sapphire/aluminum
+   surface internally; this stylesheet provides shared motion timing and
+   transparent plate helpers. */
 :root {
-  /* Scheme A: Obsidian Jewel surfaces */
-  --echo-glass-brand-top: #3a3f8f;
-  --echo-glass-brand-base: #151842;
-  --echo-glass-brand-accent: #8b96ff;
-
-  --echo-glass-ocean-top: #1d4f86;
-  --echo-glass-ocean-base: #0a1d38;
-  --echo-glass-ocean-accent: #4fb3ff;
-
-  --echo-glass-lagoon-top: #155c63;
-  --echo-glass-lagoon-base: #08232b;
-  --echo-glass-lagoon-accent: #3fe0d0;
-
-  --echo-glass-coral-top: #7a2a3a;
-  --echo-glass-coral-base: #2c0d16;
-  --echo-glass-coral-accent: #ff8a7a;
-
-  --echo-glass-amber-top: #744a1c;
-  --echo-glass-amber-base: #291608;
-  --echo-glass-amber-accent: #ffc46b;
-
-  --echo-glass-violet-top: #4e3282;
-  --echo-glass-violet-base: #1b1038;
-  --echo-glass-violet-accent: #b896ff;
-
-  --echo-glass-graphite-top: #3b414c;
-  --echo-glass-graphite-base: #15181d;
-  --echo-glass-graphite-accent: #c9d1dc;
-
-  /* Scheme B: Glacier Obsidian unified plate */
-  --echo-glacier-top: #323842;
-  --echo-glacier-base: #12151a;
-
   --echo-glass-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-[data-echo-tone="brand"] {
-  --echo-glass-top: var(--echo-glass-brand-top);
-  --echo-glass-base: var(--echo-glass-brand-base);
-  --echo-glass-accent: var(--echo-glass-brand-accent);
-}
-[data-echo-tone="ocean"] {
-  --echo-glass-top: var(--echo-glass-ocean-top);
-  --echo-glass-base: var(--echo-glass-ocean-base);
-  --echo-glass-accent: var(--echo-glass-ocean-accent);
-}
-[data-echo-tone="lagoon"] {
-  --echo-glass-top: var(--echo-glass-lagoon-top);
-  --echo-glass-base: var(--echo-glass-lagoon-base);
-  --echo-glass-accent: var(--echo-glass-lagoon-accent);
-}
-[data-echo-tone="coral"] {
-  --echo-glass-top: var(--echo-glass-coral-top);
-  --echo-glass-base: var(--echo-glass-coral-base);
-  --echo-glass-accent: var(--echo-glass-coral-accent);
-}
-[data-echo-tone="amber"] {
-  --echo-glass-top: var(--echo-glass-amber-top);
-  --echo-glass-base: var(--echo-glass-amber-base);
-  --echo-glass-accent: var(--echo-glass-amber-accent);
-}
-[data-echo-tone="violet"] {
-  --echo-glass-top: var(--echo-glass-violet-top);
-  --echo-glass-base: var(--echo-glass-violet-base);
-  --echo-glass-accent: var(--echo-glass-violet-accent);
-}
-[data-echo-tone="graphite"] {
-  --echo-glass-top: var(--echo-glass-graphite-top);
-  --echo-glass-base: var(--echo-glass-graphite-base);
-  --echo-glass-accent: var(--echo-glass-graphite-accent);
-}
-
-/* Scheme A surface (TV tiles & starter chips): deep obsidian jewel glass. */
 .echo-glass-surface {
-  background:
-    radial-gradient(
-      115% 85% at 18% 0%,
-      rgb(255 255 255 / 0.18),
-      transparent 56%
-    ),
-    radial-gradient(90% 70% at 85% 110%, rgb(0 0 0 / 0.28), transparent 70%),
-    linear-gradient(150deg, var(--echo-glass-top), var(--echo-glass-base));
-  box-shadow:
-    inset 0 1px 1px rgb(255 255 255 / 0.34),
-    inset 0 -1px 1px rgb(0 0 0 / 0.36);
-}
-
-.echo-glass-object {
-  display: block;
-  object-fit: contain;
-  pointer-events: none;
-  user-select: none;
-  filter: drop-shadow(0 0.06em 0.1em rgb(0 0 0 / 0.35));
-  -webkit-user-drag: none;
+  background: transparent;
 }
