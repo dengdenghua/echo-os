@@ -1187,6 +1187,34 @@ export default function DesktopShellPage() {
         return;
       }
       if (
+        (event.metaKey || event.ctrlKey) &&
+        !event.shiftKey &&
+        !event.altKey &&
+        event.code === "KeyK"
+      ) {
+        event.preventDefault();
+        if (spotlightOpen) {
+          setOverlay("spotlight", false);
+          return;
+        }
+        const hasCoveringWindow =
+          desktopMode === "workspace" &&
+          windows.some((win) => !minimized.has(win.id));
+        const intentInput = document.querySelector<HTMLElement>(
+          '[data-testid="desktop-intent-input"]',
+        );
+        if (
+          !hasCoveringWindow &&
+          intentInput &&
+          document.activeElement !== intentInput
+        ) {
+          intentInput.focus();
+          return;
+        }
+        openSpotlight();
+        return;
+      }
+      if (
         event.ctrlKey &&
         (event.metaKey || event.altKey) &&
         event.code === "KeyQ"
@@ -1206,7 +1234,16 @@ export default function DesktopShellPage() {
     };
     window.addEventListener("keydown", onSystemShortcut);
     return () => window.removeEventListener("keydown", onSystemShortcut);
-  }, [spotlightOpen, lockScreen, openSpotlight, setOverlay, closeTransient]);
+  }, [
+    spotlightOpen,
+    desktopMode,
+    windows,
+    minimized,
+    lockScreen,
+    openSpotlight,
+    setOverlay,
+    closeTransient,
+  ]);
 
   const openPhoneMirror = (device: LinkedDevice) => {
     if (!isDeviceOperator || !device.online || device.platform !== "android")
