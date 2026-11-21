@@ -59,6 +59,9 @@ export const ECHO_GLASS_ICON_IDS = [
   "helix",
   "bolt",
   "people",
+  "downloads",
+  "trash",
+  "trash-full",
 ] as const;
 export type EchoGlassIconId = (typeof ECHO_GLASS_ICON_IDS)[number];
 
