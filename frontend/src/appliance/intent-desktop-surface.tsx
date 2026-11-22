@@ -6,14 +6,18 @@ import {
   useMemo,
   useRef,
   useState,
+  type ChangeEvent,
+  type DragEvent,
   type KeyboardEvent,
   type MouseEvent,
+  type MutableRefObject,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
 import {
   ArrowRightIcon,
   BotIcon,
+  BrainCircuitIcon,
   CheckIcon,
   ChevronDownIcon,
   DropletIcon,
@@ -21,19 +25,28 @@ import {
   HammerIcon,
   LayoutGridIcon,
   ListChecksIcon,
+  MicIcon,
   MoonIcon,
+  PaperclipIcon,
   PictureInPicture2Icon,
   SearchIcon,
   ShieldAlertIcon,
   ShieldIcon,
   SparklesIcon,
   SunIcon,
+  TvIcon,
   XIcon,
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import type { LinkedDevice } from "./device-link";
 import { cn } from "@/lib/utils";
+import {
+  analyzeTaskSentinel,
+  resolveExecutionTrack,
+  useVoiceDictation,
+  type CrossScreenHandoff,
+} from "@/core/ambient";
 import { currentActorId } from "@/core/auth/api";
 import { useLocalSettings } from "@/core/settings/hooks";
 import { normalizePermissionMode } from "@/core/permissions";
@@ -170,13 +183,17 @@ export interface IntentDesktopSurfaceProps {
   onActiveRoomChange?: (room: OpenRoomType) => void;
   hideTopControlBar?: boolean;
   /** 打开工作台并带上意图草稿；agentId 缺省时由工作台使用默认 Agent。 */
-  onOpenWorkbench?: (prompt?: string, agentId?: string) => void;
+  onOpenWorkbench?: (prompt?: string, agentId?: string, files?: File[]) => void;
   /**
    * 把意图直接交给 Agent 在后台执行（不打开工作台窗口）。任务被接受时
    * resolve 为 true；为 false 表示调用方已经提示过失败并接管了草稿。
    * 未提供时，提交意图退化为只在工作台里准备草稿。
    */
-  onDispatchIntent?: (prompt: string, agentId?: string) => Promise<boolean>;
+  onDispatchIntent?: (
+    prompt: string,
+    agentId?: string,
+    files?: File[],
+  ) => Promise<boolean>;
   onOpenApp?: (appId: string) => void;
   onOpenPhoneMirror?: (device: LinkedDevice) => void;
   /** 任务投影；undefined 表示尚未加载。 */
@@ -195,6 +212,20 @@ export interface IntentDesktopSurfaceProps {
   ) => void;
   /** 可选真实上下文起步建议；缺省时回退到默认起步意图。 */
   suggestions?: readonly IntentSuggestion[];
+  /** 已启用受信任 MCP 节点数（用于 OSTA HMAF 双轨路由判定）。 */
+  trustedMcpCount?: number;
+  /** 在线 Android 设备数（用于设备 GUI 触手兜底判定）。 */
+  onlineAndroidDeviceCount?: number;
+  /** 打开双层白盒记忆与 Muse Sentinel 守卫抽屉。 */
+  onOpenMemorySentinel?: () => void;
+  /** 将桌面会话显式投送到客厅大屏继续。 */
+  onHandoffTaskToTV?: (task: EchoTaskProjection) => void;
+  /** 来自客厅大屏接力回桌面的待处理任务列表。 */
+  incomingHandoffs?: readonly CrossScreenHandoff[];
+  onAcceptHandoff?: (handoff: CrossScreenHandoff) => void;
+  onDismissHandoff?: (handoffId: string) => void;
+  /** 供外部（如 Sentinel 代理凭证面板）向意图框追加 `@cred://...` 并聚焦。 */
+  exposeInsertTextRef?: MutableRefObject<((snippet: string) => void) | null>;
   children?: ReactNode;
   className?: string;
 }
@@ -243,6 +274,28 @@ export const DEFAULT_INTENT_SUGGESTIONS: readonly IntentSuggestion[] =
   INTENT_EXAMPLES;
 
 const DEFAULT_AGENT_ID = "general";
+const ATTACHMENT_FALLBACK_PROMPT = "请分析我投喂的附件并告诉我关键结论";
+
+interface AttachedComposerFile {
+  id: string;
+  file: File;
+  previewUrl: string | null;
+}
+
+function formatAttachmentSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 1024) return `${Math.max(0, bytes)} B`;
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(1).replace(/\.0$/, "")} KB`;
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(1).replace(/\.0$/, "")} MB`;
+}
+
+function revokePreviewUrl(url: string | null): void {
+  if (!url || typeof URL === "undefined") return;
+  if (typeof URL.revokeObjectURL === "function") {
+    URL.revokeObjectURL(url);
+  }
+}
 
 function getSafeInitialMode(initialMode: DesktopMode): DesktopMode {
   if (typeof window === "undefined") return initialMode;
@@ -286,6 +339,14 @@ export function IntentDesktopSurface({
   onOpenTaskSpace,
   onRequestApprovalDecision,
   suggestions,
+  trustedMcpCount,
+  onlineAndroidDeviceCount,
+  onOpenMemorySentinel,
+  onHandoffTaskToTV,
+  incomingHandoffs,
+  onAcceptHandoff,
+  onDismissHandoff,
+  exposeInsertTextRef,
   children,
   className,
 }: IntentDesktopSurfaceProps) {
@@ -331,6 +392,15 @@ export function IntentDesktopSurface({
   );
 
   const [intentInput, setIntentInput] = useState("");
+  const [attachedItems, setAttachedItems] = useState<AttachedComposerFile[]>(
+    [],
+  );
+  const attachedItemsRef = useRef<AttachedComposerFile[]>([]);
+  attachedItemsRef.current = attachedItems;
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const dragDepthRef = useRef(0);
+  const [isDragOver, setIsDragOver] = useState(false);
+
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
   const [hiddenTaskIds, setHiddenTaskIds] = useState<ReadonlySet<string>>(
     () => new Set(),
@@ -340,6 +410,145 @@ export function IntentDesktopSurface({
   const inputRef = useRef<HTMLInputElement>(null);
   const [isAgentMenuOpen, setIsAgentMenuOpen] = useState(false);
   const agentMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    return () => {
+      for (const item of attachedItemsRef.current) {
+        revokePreviewUrl(item.previewUrl);
+      }
+    };
+  }, []);
+
+  const appendAttachedFiles = useCallback((files: File[]) => {
+    if (files.length === 0) return;
+    const nextItems: AttachedComposerFile[] = files.map((file, idx) => ({
+      id: `att_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 7)}`,
+      file,
+      previewUrl:
+        file.type.startsWith("image/") &&
+        typeof URL !== "undefined" &&
+        typeof URL.createObjectURL === "function"
+          ? URL.createObjectURL(file)
+          : null,
+    }));
+    setAttachedItems((prev) => [...prev, ...nextItems]);
+  }, []);
+
+  const removeAttachedFile = useCallback((id: string) => {
+    setAttachedItems((prev) => {
+      const target = prev.find((item) => item.id === id);
+      if (target) revokePreviewUrl(target.previewUrl);
+      return prev.filter((item) => item.id !== id);
+    });
+  }, []);
+
+  const clearAttachedFiles = useCallback(() => {
+    for (const item of attachedItemsRef.current) {
+      revokePreviewUrl(item.previewUrl);
+    }
+    setAttachedItems([]);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  }, []);
+
+  const handleFileInputChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const selected = Array.from(event.target.files ?? []);
+    if (selected.length > 0) {
+      appendAttachedFiles(selected);
+      inputRef.current?.focus();
+    }
+    event.target.value = "";
+  };
+
+  const handleComposerDragEnter = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    dragDepthRef.current += 1;
+    setIsDragOver(true);
+  };
+
+  const handleComposerDragOver = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = "copy";
+    }
+    if (!isDragOver) setIsDragOver(true);
+  };
+
+  const handleComposerDragLeave = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    const nextTarget = event.relatedTarget as Node | null;
+    if (
+      dragDepthRef.current === 0 ||
+      (nextTarget && !event.currentTarget.contains(nextTarget))
+    ) {
+      dragDepthRef.current = 0;
+      setIsDragOver(false);
+    }
+  };
+
+  const handleComposerDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    dragDepthRef.current = 0;
+    setIsDragOver(false);
+    const dropped = Array.from(event.dataTransfer?.files ?? []);
+    if (dropped.length > 0) {
+      appendAttachedFiles(dropped);
+      inputRef.current?.focus();
+    }
+  };
+
+  const voice = useVoiceDictation({
+    onTranscript: (finalText) => {
+      setIntentInput((prev) => {
+        if (!prev.trim()) return finalText;
+        return /\s$/.test(prev)
+          ? `${prev}${finalText}`
+          : `${prev} ${finalText}`;
+      });
+    },
+  });
+
+  const lastVoiceErrorRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (voice.error && voice.error !== lastVoiceErrorRef.current) {
+      lastVoiceErrorRef.current = voice.error;
+      toast.error(voice.error);
+    } else if (!voice.error) {
+      lastVoiceErrorRef.current = null;
+    }
+  }, [voice.error]);
+
+  useEffect(() => {
+    if (!exposeInsertTextRef) return;
+    exposeInsertTextRef.current = (snippet: string) => {
+      const clean = snippet.trim();
+      if (!clean) return;
+      setIntentInput((prev) => {
+        if (!prev.trim()) return clean;
+        return /\s$/.test(prev) ? `${prev}${clean}` : `${prev} ${clean}`;
+      });
+      inputRef.current?.focus();
+    };
+    return () => {
+      exposeInsertTextRef.current = null;
+    };
+  }, [exposeInsertTextRef]);
+
+  const executionTrack = useMemo(
+    () =>
+      resolveExecutionTrack({
+        prompt: intentInput,
+        trustedMcpCount,
+        onlineAndroidDeviceCount,
+      }),
+    [intentInput, onlineAndroidDeviceCount, trustedMcpCount],
+  );
 
   useEffect(() => {
     if (!isAgentMenuOpen) return;
@@ -659,15 +868,24 @@ export function IntentDesktopSurface({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [mode, toggleMode]);
 
+  const canSubmitIntent =
+    intentInput.trim().length > 0 || attachedItems.length > 0;
+
   // 提交意图。默认直接交给 Agent 开始执行；"先编辑"只在工作台里准备草稿，
   // 由用户确认后再发送。
   const handleSubmitIntent = (intent: "dispatch" | "draft" = "dispatch") => {
     const trimmed = intentInput.trim();
-    if (!trimmed) return;
+    const files = attachedItems.map((item) => item.file);
+    if (!trimmed && files.length === 0) return;
+    const effectivePrompt = trimmed || ATTACHMENT_FALLBACK_PROMPT;
     const agentName = selectedAgent?.name ?? "Echo";
     if (intent === "dispatch" && onDispatchIntent) {
       // 等服务端真正接受后再报喜；失败时调用方会提示并把草稿留在工作台。
-      void onDispatchIntent(trimmed, selectedAgent?.id).then((accepted) => {
+      const dispatchPromise =
+        files.length > 0
+          ? onDispatchIntent(effectivePrompt, selectedAgent?.id, files)
+          : onDispatchIntent(effectivePrompt, selectedAgent?.id);
+      void dispatchPromise.then((accepted) => {
         if (!accepted) return;
         toast.success(`已交给 ${agentName}，在后台执行`, {
           description:
@@ -675,7 +893,11 @@ export function IntentDesktopSurface({
         });
       });
     } else if (onOpenWorkbench) {
-      onOpenWorkbench(trimmed, selectedAgent?.id);
+      if (files.length > 0) {
+        onOpenWorkbench(effectivePrompt, selectedAgent?.id, files);
+      } else {
+        onOpenWorkbench(effectivePrompt, selectedAgent?.id);
+      }
       toast.success("已在工作台准备好任务", {
         description: `确认后交给 ${agentName} 执行`,
       });
@@ -683,7 +905,9 @@ export function IntentDesktopSurface({
       toast.error("工作台暂不可用，请稍后再试");
       return;
     }
+    if (voice.listening) voice.stop();
     setIntentInput("");
+    clearAttachedFiles();
     if (mode === "pure") setMode("workspace");
   };
 
@@ -917,18 +1141,36 @@ export function IntentDesktopSurface({
           {/* 意图输入卡片 */}
           <div
             data-intent-composer
+            data-desktop-interactive
+            onDragEnter={handleComposerDragEnter}
+            onDragOver={handleComposerDragOver}
+            onDragLeave={handleComposerDragLeave}
+            onDrop={handleComposerDrop}
             className={cn(
               "mt-6 w-full rounded-[22px] border p-4 backdrop-blur-2xl transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] focus-within:-translate-y-0.5 focus-within:ring-2 focus-within:ring-core/30",
               mode === "workspace" && "mt-0",
               theme === "theme-white"
                 ? "border-white/75 bg-white/74 text-foreground shadow-[inset_0_1px_1px_rgba(255,255,255,0.95),inset_0_-1px_0_rgba(0,0,0,0.06),0_24px_54px_-16px_rgba(12,28,52,0.22)] focus-within:border-white focus-within:bg-white/84"
                 : "border-white/16 bg-card/78 text-foreground shadow-[inset_0_1px_1px_rgba(255,255,255,0.18),0_26px_60px_-14px_rgba(0,0,0,0.62)] focus-within:border-white/28 focus-within:bg-card/88",
+              isDragOver &&
+                "border-core/65 ring-2 ring-core/60 bg-core/[0.08] scale-[1.01]",
             )}
           >
-            <div className="flex items-center gap-3">
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              data-testid="intent-file-input"
+              className="sr-only"
+              tabIndex={-1}
+              onChange={handleFileInputChange}
+            />
+
+            <div className="flex items-center gap-2.5">
               <SparklesIcon className="size-5 shrink-0 text-core" />
               <input
                 ref={inputRef}
+                data-testid="desktop-intent-input"
                 type="text"
                 value={intentInput}
                 onChange={(e) => setIntentInput(e.target.value)}
@@ -937,7 +1179,7 @@ export function IntentDesktopSurface({
                 aria-label="输入意图"
                 className="min-w-0 flex-1 bg-transparent py-2 text-base outline-none placeholder:text-muted-foreground"
               />
-              {onDispatchIntent && onOpenWorkbench && intentInput.trim() && (
+              {onDispatchIntent && onOpenWorkbench && canSubmitIntent && (
                 <button
                   type="button"
                   onClick={() => handleSubmitIntent("draft")}
@@ -949,18 +1191,47 @@ export function IntentDesktopSurface({
               )}
               <button
                 type="button"
-                onClick={() => handleSubmitIntent()}
-                disabled={!intentInput.trim()}
+                data-testid="intent-attach-button"
+                onClick={() => fileInputRef.current?.click()}
+                aria-label="添加文件或图片附件"
+                title="添加文件或图片附件（支持拖拽投喂）"
+                className="flex size-8 shrink-0 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground dark:hover:bg-white/10"
+              >
+                <PaperclipIcon className="size-4" />
+              </button>
+              <button
+                type="button"
+                data-testid="intent-voice-button"
+                onClick={() => {
+                  lastVoiceErrorRef.current = null;
+                  voice.toggle();
+                }}
+                aria-label={voice.listening ? "停止语音听写" : "开始语音听写"}
+                aria-pressed={voice.listening}
+                title={voice.listening ? "停止语音听写" : "开始语音听写"}
                 className={cn(
                   "flex size-8 shrink-0 items-center justify-center rounded-xl transition-all duration-200",
-                  intentInput.trim()
+                  voice.listening
+                    ? "animate-pulse bg-emerald-500/15 text-emerald-500 ring-1 ring-cyan-400/50"
+                    : "text-muted-foreground hover:bg-black/5 hover:text-foreground dark:hover:bg-white/10",
+                )}
+              >
+                <MicIcon className="size-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSubmitIntent()}
+                disabled={!canSubmitIntent}
+                className={cn(
+                  "flex size-8 shrink-0 items-center justify-center rounded-xl transition-all duration-200",
+                  canSubmitIntent
                     ? "bg-primary text-primary-foreground shadow-md shadow-black/20 hover:scale-105 active:scale-95"
                     : "cursor-not-allowed bg-foreground/10 text-muted-foreground opacity-40",
                 )}
                 aria-label="提交意图"
                 title={
-                  !intentInput.trim()
-                    ? "请输入意图内容"
+                  !canSubmitIntent
+                    ? "请输入意图内容或添加附件"
                     : onDispatchIntent
                       ? "交给 Agent 开始执行 (Enter)"
                       : "在工作台中继续 (Enter)"
@@ -970,9 +1241,110 @@ export function IntentDesktopSurface({
               </button>
             </div>
 
-            {/* 底部：Agent 选择与起步示例 */}
-            {onDispatchIntent && (
-              <div className="mt-1 flex justify-end">
+            {isDragOver && (
+              <div className="mt-2.5 flex items-center justify-center gap-2 rounded-xl border border-dashed border-core/50 bg-core/10 px-3 py-2 text-xs font-medium text-core">
+                <PaperclipIcon className="size-3.5 shrink-0" aria-hidden />
+                <span>松手投喂文件或图片给 Echo</span>
+              </div>
+            )}
+
+            {voice.listening && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="mt-2.5 flex items-center gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-left text-xs text-emerald-600 dark:text-emerald-300"
+              >
+                <span className="size-2 shrink-0 animate-ping rounded-full bg-cyan-400" />
+                <span className="truncate font-medium">
+                  {voice.interimTranscript || "正在聆听…"}
+                </span>
+              </div>
+            )}
+
+            {attachedItems.length > 0 && (
+              <div
+                className="mt-2.5 flex flex-wrap items-center gap-2"
+                aria-label="已添加的附件"
+              >
+                {attachedItems.map((item) => (
+                  <div
+                    key={item.id}
+                    className="inline-flex max-w-[16rem] items-center gap-2 rounded-xl border border-border bg-black/[0.04] py-1 pl-1.5 pr-2 text-left text-xs text-foreground dark:bg-white/[0.06]"
+                  >
+                    {item.previewUrl ? (
+                      <img
+                        src={item.previewUrl}
+                        alt={item.file.name}
+                        className="size-6 shrink-0 rounded-md object-cover"
+                      />
+                    ) : (
+                      <span className="grid size-6 shrink-0 place-items-center rounded-md bg-foreground/8 text-muted-foreground">
+                        <FileTextIcon className="size-3.5" aria-hidden />
+                      </span>
+                    )}
+                    <span className="min-w-0 flex-1 truncate font-medium">
+                      {item.file.name}
+                    </span>
+                    <span className="shrink-0 text-[11px] text-muted-foreground">
+                      {formatAttachmentSize(item.file.size)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => removeAttachedFile(item.id)}
+                      aria-label={`移除附件 ${item.file.name}`}
+                      className="grid size-5 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-black/10 hover:text-foreground dark:hover:bg-white/15"
+                    >
+                      <XIcon className="size-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* 副栏：HMAF 双轨路由态势、记忆与守卫入口、权限门控 */}
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span
+                  data-testid="intent-execution-track"
+                  title={executionTrack.detail}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
+                    executionTrack.track === "sandbox-web"
+                      ? "border-warning/30 bg-warning/10 text-warning"
+                      : executionTrack.track === "device-gui"
+                        ? "border-cyan-500/30 bg-cyan-500/10 text-cyan-600 dark:text-cyan-300"
+                        : "border-core/25 bg-core/10 text-core",
+                  )}
+                >
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "size-1.5 rounded-full",
+                      executionTrack.track === "sandbox-web"
+                        ? "bg-warning"
+                        : executionTrack.track === "device-gui"
+                          ? "bg-cyan-400"
+                          : "bg-core",
+                    )}
+                  />
+                  {executionTrack.label}
+                </span>
+
+                {onOpenMemorySentinel && (
+                  <button
+                    type="button"
+                    data-testid="open-memory-sentinel"
+                    onClick={onOpenMemorySentinel}
+                    className="inline-flex items-center gap-1 rounded-full border border-black/10 bg-black/[0.03] px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-black/[0.07] hover:text-foreground dark:border-white/15 dark:bg-white/[0.05] dark:hover:bg-white/[0.1]"
+                    title="管理个人/家庭双层白盒记忆、Sentinel 污点守卫与代理符号凭证"
+                  >
+                    <BrainCircuitIcon className="size-3" aria-hidden />
+                    记忆与守卫
+                  </button>
+                )}
+              </div>
+
+              {onDispatchIntent && (
                 <PermissionIndicator
                   compact
                   mode={normalizePermissionMode(
@@ -982,8 +1354,8 @@ export function IntentDesktopSurface({
                     setSettings("context", { permission_mode })
                   }
                 />
-              </div>
-            )}
+              )}
+            </div>
             <div className="relative mt-2.5 flex items-center justify-between gap-3 border-t border-black/5 pt-2.5 ">
               <div
                 className="relative flex shrink-0 items-center gap-1.5"
@@ -1109,6 +1481,42 @@ export function IntentDesktopSurface({
               </div>
             </div>
           </div>
+
+          {incomingHandoffs && incomingHandoffs.length > 0 && (
+            <div
+              data-testid="desktop-tv-handoff-banner"
+              data-desktop-interactive
+              className={cn(
+                "mt-3 flex w-full flex-wrap items-center justify-between gap-2.5 rounded-2xl border px-4 py-2.5 text-left text-xs backdrop-blur-xl",
+                theme === "theme-white"
+                  ? "border-white/75 bg-white/72 text-foreground shadow-[0_12px_28px_-10px_rgba(12,28,52,0.18)]"
+                  : "border-white/16 bg-card/78 text-foreground shadow-[0_14px_32px_-10px_rgba(0,0,0,0.5)]",
+              )}
+            >
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <TvIcon className="size-4 shrink-0 text-core" aria-hidden />
+                <span className="truncate font-medium">
+                  {`来自客厅大屏的接力：${incomingHandoffs[0]!.title}`}
+                </span>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onAcceptHandoff?.(incomingHandoffs[0]!)}
+                  className="rounded-lg bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+                >
+                  继续处理
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDismissHandoff?.(incomingHandoffs[0]!.id)}
+                  className="rounded-lg border border-border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground dark:hover:bg-white/10"
+                >
+                  忽略
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* 任务卡片：只呈现真实任务 */}
@@ -1125,6 +1533,7 @@ export function IntentDesktopSurface({
                 const status = taskStatusView(task);
                 const progress = taskProgress(task);
                 const headline = taskHeadline(task);
+                const sentinel = analyzeTaskSentinel(task);
                 const artifacts = task.resultArtifacts ?? [];
                 const cardPos = cardPositions[task.id] || { x: 0, y: 0 };
                 const isDragging = activeDraggingCard === task.id;
@@ -1163,6 +1572,18 @@ export function IntentDesktopSurface({
                         </span>
                       </div>
                       <div className="flex shrink-0 items-center gap-1">
+                        {sentinel.level === "tainted" && (
+                          <span
+                            title={sentinel.reason}
+                            className="inline-flex items-center gap-1 rounded-full border border-breach/35 bg-breach/10 px-2 py-0.5 text-[11px] font-semibold text-breach"
+                          >
+                            <ShieldAlertIcon
+                              className="size-3 shrink-0"
+                              aria-hidden
+                            />
+                            Sentinel 污点守卫
+                          </span>
+                        )}
                         <span
                           className={cn(
                             "rounded-full px-2 py-0.5 text-xs font-semibold",
@@ -1309,6 +1730,18 @@ export function IntentDesktopSurface({
                         {task.modelName ? ` · ${task.modelName}` : ""}
                       </span>
                       <div className="flex shrink-0 items-center gap-2">
+                        {task.threadId && onHandoffTaskToTV && (
+                          <button
+                            type="button"
+                            data-testid="handoff-task-to-tv"
+                            onClick={() => onHandoffTaskToTV(task)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground dark:hover:bg-white/10"
+                            title="授权并将此任务接力投送到客厅 TV 大屏继续"
+                          >
+                            <TvIcon className="size-3.5 shrink-0" aria-hidden />
+                            投送到客厅
+                          </button>
+                        )}
                         {onOpenTaskSpace && (
                           <button
                             type="button"

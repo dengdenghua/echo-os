@@ -89,8 +89,23 @@ import {
   type ApprovalConsent,
 } from "@/appliance/task-approval-consent";
 import { TaskApprovalDialog } from "@/appliance/task-approval-dialog";
+import { AmbientMemorySentinelSheet } from "@/appliance/ambient-memory-sentinel-sheet";
+import {
+  fetchServiceHealth,
+  type ServiceHealthStatus,
+} from "@/appliance/diagnostics";
 import { useDeviceDirectory } from "@/appliance/device-directory";
+import {
+  dismissCrossScreenHandoff,
+  pushCrossScreenHandoff,
+  useCrossScreenHandoffs,
+  type CrossScreenHandoff,
+} from "@/core/ambient";
 import { currentActorId } from "@/core/auth/api";
+import { queueComposerFiles } from "@/core/composer-file-inbox";
+import { queueComposerImageEntry } from "@/core/composer-image-inbox";
+import { loadMCPConfig } from "@/core/mcp/api";
+import { uploadFiles } from "@/core/uploads/api";
 
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/providers/AuthProvider";
@@ -393,6 +408,66 @@ function groupDesktopItems(items: NativeDesktopItem[]) {
       ),
     }))
     .filter((group) => group.items.length > 0);
+}
+
+function countActiveMcpServers(config: unknown): number {
+  if (!config || typeof config !== "object") return 0;
+  const candidate = config as {
+    mcpServers?: Record<string, unknown>;
+    mcp_servers?: Record<string, unknown>;
+  };
+  const servers = candidate.mcpServers ?? candidate.mcp_servers;
+  if (!servers || typeof servers !== "object") return 0;
+  return Object.values(servers).filter((entry) => {
+    if (!entry || typeof entry !== "object") return false;
+    const record = entry as { disabled?: unknown; enabled?: unknown };
+    return record.disabled !== true && record.enabled !== false;
+  }).length;
+}
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") resolve(reader.result);
+      else reject(new Error("无法读取图片内容"));
+    };
+    reader.onerror = () => reject(new Error("无法读取图片内容"));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function stageWorkbenchComposerFiles(files?: File[]): Promise<void> {
+  if (!files || files.length === 0) return;
+
+  const nativeRefs = files.flatMap((file) => {
+    const rawPath = (file as File & { path?: unknown }).path;
+    return typeof rawPath === "string" && rawPath.trim()
+      ? [{ path: rawPath.trim(), sourceLabel: "桌面意图投喂" }]
+      : [];
+  });
+  if (nativeRefs.length > 0) {
+    queueComposerFiles("echo-assistant", nativeRefs);
+  }
+
+  const imageFiles = files.filter((file) => file.type.startsWith("image/"));
+  if (imageFiles.length > 0) {
+    const settled = await Promise.allSettled(
+      imageFiles.map(async (file) => ({
+        filename: file.name,
+        dataUrl: await readFileAsDataUrl(file),
+      })),
+    );
+    for (const item of settled) {
+      if (item.status === "fulfilled") {
+        queueComposerImageEntry({
+          dataUrl: item.value.dataUrl,
+          filename: item.value.filename,
+          sourceLabel: "桌面意图投喂",
+        });
+      }
+    }
+  }
 }
 
 /** Dock 图标右上角的待审批数。 */
@@ -713,8 +788,110 @@ export default function DesktopShellPage() {
     () => deviceDirectoryStatus?.devices ?? [],
     [deviceDirectoryStatus],
   );
+  const onlineAndroidDeviceCount = useMemo(
+    () =>
+      linkedDevices.filter(
+        (device) => device.online && device.platform === "android",
+      ).length,
+    [linkedDevices],
+  );
+
+  const [serviceHealth, setServiceHealth] =
+    useState<ServiceHealthStatus | null>(null);
+  useEffect(() => {
+    if (applianceAuthed !== true || !isDeviceOperator) {
+      setServiceHealth(null);
+      return;
+    }
+    let alive = true;
+    const probeServices = () => {
+      fetchServiceHealth()
+        .then((status) => {
+          if (alive) setServiceHealth(status);
+        })
+        .catch(() => {
+          if (alive) setServiceHealth(null);
+        });
+    };
+    probeServices();
+    const timer = window.setInterval(probeServices, 45_000);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, [applianceAuthed, isDeviceOperator]);
+
+  const [trustedMcpCount, setTrustedMcpCount] = useState(0);
+  useEffect(() => {
+    if (applianceAuthed !== true) {
+      setTrustedMcpCount(0);
+      return;
+    }
+    let alive = true;
+    loadMCPConfig()
+      .then((config) => {
+        if (alive) setTrustedMcpCount(countActiveMcpServers(config));
+      })
+      .catch(() => {
+        if (alive) setTrustedMcpCount(0);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [applianceAuthed]);
+
+  const incomingTvHandoffs = useCrossScreenHandoffs("tv-to-desktop", actor);
+  const [memorySentinelOpen, setMemorySentinelOpen] = useState(false);
+  const intentInsertTextRef = useRef<((snippet: string) => void) | null>(null);
+
+  const handleHandoffTaskToTV = useCallback(
+    (task: EchoTaskProjection) => {
+      if (!task.threadId) return;
+      pushCrossScreenHandoff(
+        {
+          direction: "desktop-to-tv",
+          threadId: task.threadId,
+          title: task.title,
+          summary: task.summary,
+        },
+        actor,
+      );
+      toast.success("已投送到客厅大屏，切到娱乐模式即可继续");
+    },
+    [actor],
+  );
+
+  const handleDismissTvHandoff = useCallback(
+    (handoffId: string) => {
+      dismissCrossScreenHandoff(handoffId, actor);
+    },
+    [actor],
+  );
+
   const desktopSuggestions = useMemo(() => {
     const contextual: IntentSuggestion[] = [];
+    if (incomingTvHandoffs.length > 0) {
+      const handoff = incomingTvHandoffs[0]!;
+      contextual.push({
+        label: `接力客厅任务 · ${handoff.title}`,
+        prompt:
+          handoff.prompt ||
+          `继续处理从客厅大屏接力过来的任务：${handoff.title}${handoff.summary ? `（${handoff.summary}）` : ""}`,
+        icon: { icon: "monitor", tone: "lagoon" },
+      });
+    }
+    if (
+      serviceHealth &&
+      (serviceHealth.state === "warning" ||
+        serviceHealth.state === "critical" ||
+        serviceHealth.alerts.total > 0)
+    ) {
+      contextual.push({
+        label: `排查系统服务告警 (${serviceHealth.alerts.total})`,
+        prompt: `帮我检查系统服务健康告警（共 ${serviceHealth.alerts.total} 项${serviceHealth.alerts.codes.length > 0 ? `：${serviceHealth.alerts.codes.join(", ")}` : ""}），解释原因并给出恢复建议`,
+        icon: { icon: "shield", tone: "amber" },
+      });
+    }
     if (trashEntries.length > 0) {
       contextual.push({
         label: `清理废纸篓 (${trashEntries.length})`,
@@ -743,7 +920,13 @@ export default function DesktopShellPage() {
       });
     }
     return [...contextual, ...DEFAULT_INTENT_SUGGESTIONS];
-  }, [linkedDevices, taskProjection?.counts.failed, trashEntries.length]);
+  }, [
+    incomingTvHandoffs,
+    linkedDevices,
+    serviceHealth,
+    taskProjection?.counts.failed,
+    trashEntries.length,
+  ]);
 
   const [desktopApprovalConsent, setDesktopApprovalConsent] =
     useState<ApprovalConsent | null>(null);
@@ -2449,32 +2632,76 @@ export default function DesktopShellPage() {
             }
             agents={desktopAgents}
             suggestions={desktopSuggestions}
+            trustedMcpCount={trustedMcpCount}
+            onlineAndroidDeviceCount={onlineAndroidDeviceCount}
+            onOpenMemorySentinel={() => setMemorySentinelOpen(true)}
+            onHandoffTaskToTV={handleHandoffTaskToTV}
+            incomingHandoffs={incomingTvHandoffs}
+            onAcceptHandoff={(handoff: CrossScreenHandoff) => {
+              dismissCrossScreenHandoff(handoff.id, actor);
+              if (handoff.threadId) {
+                openWorkspace(
+                  taskWorkspaceRoute({
+                    threadId: handoff.threadId,
+                  }),
+                  { title: `接力 · ${handoff.title}` },
+                );
+                return;
+              }
+              openApp(
+                DESKTOP_WORKBENCH_APP,
+                taskWorkspaceRoute({
+                  prompt: handoff.prompt || handoff.summary || handoff.title,
+                }),
+              );
+            }}
+            onDismissHandoff={handleDismissTvHandoff}
+            exposeInsertTextRef={intentInsertTextRef}
             onOpenTask={openTaskThread}
             onOpenTaskSpace={openTaskSpace}
             onRequestApprovalDecision={handleRequestDesktopApprovalDecision}
-            onOpenWorkbench={(prompt, agentId) =>
+            onOpenWorkbench={(prompt, agentId, files) => {
+              if (files && files.length > 0) {
+                void stageWorkbenchComposerFiles(files).finally(() => {
+                  openApp(
+                    DESKTOP_WORKBENCH_APP,
+                    taskWorkspaceRoute({ prompt, agentId }),
+                  );
+                });
+                return;
+              }
               openApp(
                 DESKTOP_WORKBENCH_APP,
                 taskWorkspaceRoute({ prompt, agentId }),
-              )
-            }
-            onDispatchIntent={(prompt, agentId) =>
+              );
+            }}
+            onDispatchIntent={(prompt, agentId, files) =>
               // 后台启动，不开工作台窗口。需要授权的操作由服务端挂起，停在
               // 任务空间等用户决定，不会因为没人看着而被超时拒绝。
               startEchoTask(prompt, agentId).then(
-                () => {
+                async (result) => {
+                  if (files && files.length > 0) {
+                    try {
+                      await uploadFiles(result.thread_id, files);
+                    } catch {
+                      toast.warning("任务已启动，但部分附件上传失败");
+                    }
+                  }
                   // 任务登记后尽快出现在桌面和任务轨上，不必等下一轮轮询。
                   refreshTaskProjection();
                   window.setTimeout(refreshTaskProjection, 2_000);
                   return true;
                 },
-                (error: unknown) => {
+                async (error: unknown) => {
                   toast.error(
                     error instanceof Error ? error.message : "无法启动任务",
                     {
                       description: "已在工作台里保留草稿，检查后可以手动发送。",
                     },
                   );
+                  if (files && files.length > 0) {
+                    await stageWorkbenchComposerFiles(files);
+                  }
                   openApp(
                     DESKTOP_WORKBENCH_APP,
                     taskWorkspaceRoute({ prompt, agentId }),
@@ -2832,6 +3059,9 @@ export default function DesktopShellPage() {
             <button type="button" onClick={openLiquidGlass}>
               流光玻璃…
               <span>{liquidGlassStyle === "crystal" ? "晶透" : "柔光"}</span>
+            </button>
+            <button type="button" onClick={() => setMemorySentinelOpen(true)}>
+              记忆与安全守卫…
             </button>
             {window.echo?.desktop && (
               <>
@@ -3447,6 +3677,18 @@ export default function DesktopShellPage() {
         }
         onCancel={() => setPendingAppControl(null)}
         onConfirm={confirmAppControl}
+      />
+
+      <AmbientMemorySentinelSheet
+        open={memorySentinelOpen}
+        onClose={() => setMemorySentinelOpen(false)}
+        auditIntegrity={taskProjection?.auditIntegrity ?? null}
+        trustedMcpCount={trustedMcpCount}
+        onInsertCredentialHandle={(handle) => {
+          const token = handle.startsWith("@") ? handle : `@${handle}`;
+          setMemorySentinelOpen(false);
+          intentInsertTextRef.current?.(token);
+        }}
       />
 
       {desktopApprovalConsent && (

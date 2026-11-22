@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render as renderRTL,
   screen,
@@ -37,6 +38,7 @@ vi.mock("sonner", () => ({
     success: vi.fn(),
     error: vi.fn(),
     info: vi.fn(),
+    warning: vi.fn(),
   },
 }));
 
@@ -705,6 +707,277 @@ describe("IntentDesktopSurface", () => {
 
       expect(screen.getByText("多窗口工作台")).toBeInTheDocument();
       expect(screen.queryByText("意图纯净态")).not.toBeInTheDocument();
+    });
+  });
+
+  describe("OSTA × Muse multi-modal composer, HMAF route, Sentinel & TV handoff", () => {
+    it("attaches files via input and drag-drop, previews images, revokes URLs, and synthesizes a prompt when empty", async () => {
+      const createUrlSpy = vi
+        .spyOn(URL, "createObjectURL")
+        .mockReturnValue("blob:echo-preview-1");
+      const revokeUrlSpy = vi
+        .spyOn(URL, "revokeObjectURL")
+        .mockImplementation(() => {});
+
+      const onDispatchIntent = vi.fn().mockResolvedValue(true);
+      const onOpenWorkbench = vi.fn();
+
+      try {
+        renderSurface({ onDispatchIntent, onOpenWorkbench, tasks: [] });
+
+        const attachBtn = screen.getByTestId("intent-attach-button");
+        expect(attachBtn).toHaveAttribute("aria-label", "添加文件或图片附件");
+
+        const fileInput = screen.getByTestId(
+          "intent-file-input",
+        ) as HTMLInputElement;
+        const imgFile = new File(["png-bytes"], "receipt.png", {
+          type: "image/png",
+        });
+        fireEvent.change(fileInput, { target: { files: [imgFile] } });
+
+        expect(createUrlSpy).toHaveBeenCalledWith(imgFile);
+        expect(screen.getByAltText("receipt.png")).toHaveAttribute(
+          "src",
+          "blob:echo-preview-1",
+        );
+
+        // Removing the chip revokes the object URL immediately.
+        fireEvent.click(
+          screen.getByRole("button", { name: "移除附件 receipt.png" }),
+        );
+        expect(revokeUrlSpy).toHaveBeenCalledWith("blob:echo-preview-1");
+        expect(screen.queryByAltText("receipt.png")).not.toBeInTheDocument();
+
+        // Drag-and-drop onto [data-intent-composer] shows Liquid Glass hint and attaches file.
+        const composer = document.querySelector(
+          "[data-intent-composer]",
+        ) as HTMLElement;
+        const pdfFile = new File(["x".repeat(2048)], "report.pdf", {
+          type: "application/pdf",
+        });
+
+        fireEvent.dragEnter(composer, { dataTransfer: { files: [pdfFile] } });
+        expect(
+          screen.getByText("松手投喂文件或图片给 Echo"),
+        ).toBeInTheDocument();
+
+        fireEvent.dragLeave(composer, { relatedTarget: document.body });
+        expect(
+          screen.queryByText("松手投喂文件或图片给 Echo"),
+        ).not.toBeInTheDocument();
+
+        fireEvent.dragOver(composer, { dataTransfer: { files: [pdfFile] } });
+        fireEvent.drop(composer, { dataTransfer: { files: [pdfFile] } });
+        expect(screen.getByText("report.pdf")).toBeInTheDocument();
+        expect(screen.getByText("2 KB")).toBeInTheDocument();
+
+        // Submitting with empty text input synthesizes the default attachment analysis prompt.
+        fireEvent.click(screen.getByRole("button", { name: "提交意图" }));
+        await waitFor(() =>
+          expect(onDispatchIntent).toHaveBeenCalledWith(
+            "请分析我投喂的附件并告诉我关键结论",
+            "general",
+            [pdfFile],
+          ),
+        );
+      } finally {
+        createUrlSpy.mockRestore();
+        revokeUrlSpy.mockRestore();
+      }
+    });
+
+    it("drives voice dictation, shows interim transcript, appends final text, and toasts errors", () => {
+      interface FakeRecognition {
+        lang: string;
+        continuous: boolean;
+        interimResults: boolean;
+        onstart: (() => void) | null;
+        onend: (() => void) | null;
+        onerror: ((event: { error?: string }) => void) | null;
+        onresult: ((event: unknown) => void) | null;
+        start: () => void;
+        stop: () => void;
+        abort: () => void;
+      }
+      let latestInstance: FakeRecognition | null = null;
+      class MockSpeechRecognition implements FakeRecognition {
+        lang = "";
+        continuous = false;
+        interimResults = false;
+        onstart: (() => void) | null = null;
+        onend: (() => void) | null = null;
+        onerror: ((event: { error?: string }) => void) | null = null;
+        onresult: ((event: unknown) => void) | null = null;
+        constructor() {
+          // eslint-disable-next-line @typescript-eslint/no-this-alias
+          latestInstance = this;
+        }
+        start() {
+          this.onstart?.();
+        }
+        stop() {
+          this.onend?.();
+        }
+        abort() {
+          this.onend?.();
+        }
+      }
+
+      const win = window as unknown as Record<string, unknown>;
+      const prevSR = win.SpeechRecognition;
+      win.SpeechRecognition = MockSpeechRecognition;
+
+      try {
+        renderSurface({ tasks: [] });
+        const voiceBtn = screen.getByTestId("intent-voice-button");
+        expect(voiceBtn).toHaveAttribute("aria-label", "开始语音听写");
+
+        fireEvent.click(voiceBtn);
+        expect(voiceBtn).toHaveAttribute("aria-label", "停止语音听写");
+        expect(screen.getByRole("status")).toHaveTextContent("正在聆听…");
+
+        act(() => {
+          latestInstance?.onresult?.({
+            resultIndex: 0,
+            results: {
+              length: 1,
+              0: {
+                isFinal: false,
+                length: 1,
+                0: { transcript: "帮我整理" },
+              },
+            },
+          });
+        });
+        expect(screen.getByRole("status")).toHaveTextContent("帮我整理");
+
+        act(() => {
+          latestInstance?.onresult?.({
+            resultIndex: 0,
+            results: {
+              length: 1,
+              0: {
+                isFinal: true,
+                length: 1,
+                0: { transcript: "帮我整理桌面截图" },
+              },
+            },
+          });
+        });
+
+        const input = screen.getByPlaceholderText(
+          /输入意图/i,
+        ) as HTMLInputElement;
+        expect(input.value).toBe("帮我整理桌面截图");
+
+        act(() => {
+          latestInstance?.onerror?.({ error: "not-allowed" });
+        });
+        expect(toast.error).toHaveBeenCalledWith(
+          expect.stringContaining("麦克风权限未授权"),
+        );
+      } finally {
+        win.SpeechRecognition = prevSR;
+      }
+    });
+
+    it("switches HMAF execution route pill dynamically and wires memory/sentinel entry + insert ref", () => {
+      const onOpenMemorySentinel = vi.fn();
+      const insertRef = { current: null as ((snippet: string) => void) | null };
+
+      renderSurface({
+        tasks: [],
+        trustedMcpCount: 3,
+        onlineAndroidDeviceCount: 2,
+        onOpenMemorySentinel,
+        exposeInsertTextRef: insertRef,
+      });
+
+      const track = screen.getByTestId("intent-execution-track");
+      expect(track).toHaveTextContent("协议直连 · 原生 + 3 MCP");
+
+      const input = screen.getByPlaceholderText(
+        /输入意图/i,
+      ) as HTMLInputElement;
+
+      fireEvent.change(input, {
+        target: { value: "帮我在手机美团点一份外卖" },
+      });
+      expect(track).toHaveTextContent("设备触手 · 2 台在线");
+
+      fireEvent.change(input, {
+        target: { value: "打开 https://example.com 比价" },
+      });
+      expect(track).toHaveTextContent("沙箱网页 · Sentinel 守卫");
+
+      // Surrogate credential handle insertion appends and focuses input.
+      act(() => {
+        insertRef.current?.("@cred://nas_media");
+      });
+      expect(input.value).toBe(
+        "打开 https://example.com 比价 @cred://nas_media",
+      );
+      expect(document.activeElement).toBe(input);
+
+      const sentinelBtn = screen.getByTestId("open-memory-sentinel");
+      expect(sentinelBtn).toHaveTextContent("记忆与守卫");
+      fireEvent.click(sentinelBtn);
+      expect(onOpenMemorySentinel).toHaveBeenCalledTimes(1);
+    });
+
+    it("renders incoming TV handoff banner, task Sentinel taint badge, and handoff-to-TV button", () => {
+      const onAcceptHandoff = vi.fn();
+      const onDismissHandoff = vi.fn();
+      const onHandoffTaskToTV = vi.fn();
+
+      const taintedTask = makeTask({
+        id: "t-tainted",
+        threadId: "thread-tainted",
+        title: "网页抓取并写入报告",
+        runtimeCapabilityGroups: ["browser"],
+        approval: {
+          required: true,
+          tool: "write_file",
+          action: "write",
+          reason: "准备覆盖本地配置",
+        },
+        status: "waiting_approval",
+        displayStatus: "waiting_approval",
+      });
+
+      renderSurface({
+        tasks: [taintedTask],
+        onHandoffTaskToTV,
+        incomingHandoffs: [
+          {
+            id: "handoff-tv-1",
+            direction: "tv-to-desktop",
+            threadId: "thread-tv-99",
+            title: "周末家庭观影排片",
+            createdAt: Date.now(),
+          },
+        ],
+        onAcceptHandoff,
+        onDismissHandoff,
+      });
+
+      const banner = screen.getByTestId("desktop-tv-handoff-banner");
+      expect(banner).toHaveTextContent("来自客厅大屏的接力：周末家庭观影排片");
+      fireEvent.click(within(banner).getByRole("button", { name: "继续处理" }));
+      expect(onAcceptHandoff).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "handoff-tv-1" }),
+      );
+      fireEvent.click(within(banner).getByRole("button", { name: "忽略" }));
+      expect(onDismissHandoff).toHaveBeenCalledWith("handoff-tv-1");
+
+      const card = screen.getByRole("article", { name: "网页抓取并写入报告" });
+      expect(within(card).getByText("Sentinel 污点守卫")).toBeInTheDocument();
+
+      const handoffBtn = within(card).getByTestId("handoff-task-to-tv");
+      expect(handoffBtn).toHaveTextContent("投送到客厅");
+      fireEvent.click(handoffBtn);
+      expect(onHandoffTaskToTV).toHaveBeenCalledWith(taintedTask);
     });
   });
 });

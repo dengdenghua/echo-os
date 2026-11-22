@@ -1,5 +1,6 @@
-import { ShieldCheckIcon } from "lucide-react";
+import { ShieldAlertIcon, ShieldCheckIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
+import { analyzeTaskSentinel } from "@/core/ambient";
 import { cn } from "@/lib/utils";
 import type { ApprovalConsent } from "./task-approval-consent";
 import { approvalOperation } from "./task-presentation";
@@ -34,6 +35,7 @@ export function TaskApprovalDialog({
       dialog.focus();
   }, [busy]);
   const reason = consent.task.approval?.reason;
+  const sentinel = analyzeTaskSentinel(consent.task);
   return (
     <div className="absolute inset-0 z-30 grid place-items-center bg-slate-950/30 p-5 backdrop-blur-sm">
       <section
@@ -88,6 +90,25 @@ export function TaskApprovalDialog({
               <p className="text-xs leading-5 text-muted-foreground">
                 {reason}
               </p>
+            )}
+            {(sentinel.level === "tainted" || sentinel.level === "guarded") && (
+              <div
+                data-testid="sentinel-approval-badge"
+                className={cn(
+                  "mt-3 rounded-xl border px-3 py-2 text-xs leading-5",
+                  sentinel.level === "tainted"
+                    ? "border-breach/40 bg-breach/10 text-breach"
+                    : "border-warning/35 bg-warning/10 text-warning",
+                )}
+              >
+                <div className="flex items-center gap-1.5 font-semibold">
+                  <ShieldAlertIcon className="size-3.5 shrink-0" aria-hidden />
+                  <span>{sentinel.badgeLabel}</span>
+                </div>
+                <p className="mt-0.5 text-[11px] leading-4 opacity-90">
+                  {sentinel.reason}
+                </p>
+              </div>
             )}
           </div>
         </div>
