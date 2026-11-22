@@ -3,8 +3,11 @@ import type {
   useEchoTaskProjection,
   EchoTaskProjection,
 } from "@/appliance/task-space";
+import { pushCrossScreenHandoff } from "@/core/ambient";
+import { currentActorId } from "@/core/auth/api";
 import { useRealtimeThread } from "@/core/realtime/use-realtime-thread";
 import type { Item } from "@/core/realtime/items";
+import { useOptionalAuth } from "@/providers/AuthProvider";
 import { TVTextField } from "./text-field";
 
 export function tvItemText(item: Item): string {
@@ -50,6 +53,7 @@ export const tvStatus = (value: string) =>
 
 export function TVThread({
   threadId,
+  actor,
   engine = "codex",
   model,
   task,
@@ -58,6 +62,7 @@ export function TVThread({
   onHistory,
 }: {
   threadId: string;
+  actor?: string;
   engine?: "codex" | "codebuddy";
   model?: string;
   task?: EchoTaskProjection;
@@ -65,11 +70,15 @@ export function TVThread({
   onBack: () => void;
   onHistory: () => void;
 }) {
+  const auth = useOptionalAuth();
+  const resolvedActor =
+    actor || auth?.user?.actor_id || auth?.user?.user_id || currentActorId();
   const live = useRealtimeThread({ threadId });
   const [draft, setDraft] = useState(""),
     [details, setDetails] = useState(false),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [handoffStatus, setHandoffStatus] = useState("");
   const sending = useRef(false),
     alive = useRef(true);
   const transcript = useRef<HTMLDivElement>(null);
@@ -148,6 +157,25 @@ export function TVThread({
           {details ? "返回对话" : "返回娱乐模式"}
         </button>
         <h2>{details ? "任务详情" : "Echo 对话"}</h2>
+        <button
+          type="button"
+          data-tv-focus
+          data-testid="tv-handoff-to-desktop"
+          onClick={() => {
+            pushCrossScreenHandoff(
+              {
+                direction: "tv-to-desktop",
+                threadId,
+                title: task?.title || "客厅大屏对话任务",
+                summary: task?.summary ?? null,
+              },
+              resolvedActor,
+            );
+            setHandoffStatus("已推送到办公桌面，回到电脑即可继续深加工");
+          }}
+        >
+          转交桌面处理
+        </button>
         <button data-tv-focus onClick={onHistory}>
           对话记录
         </button>
@@ -179,6 +207,11 @@ export function TVThread({
           : "正在恢复连接…"}{" "}
         · {turn ? tvStatus(turn.status) : "准备就绪"}
       </p>
+      {handoffStatus && (
+        <p className="tv-handoff-status" role="status">
+          {handoffStatus}
+        </p>
+      )}
       {!live.connected && (
         <button data-tv-focus onClick={() => void action(live.resume)}>
           重新连接

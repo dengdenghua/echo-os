@@ -10,6 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "@/test/harness";
 import TVPage from "./page";
 import { rememberPhoto, readContinueItems } from "@/core/tv/continuity";
+import { registerTVVisibleThread } from "@/core/ambient";
 import { saveWatchProgress } from "@/core/tv/playback";
 import { Link, Route, Routes, useLocation } from "react-router-dom";
 
@@ -1009,6 +1010,7 @@ it("starts in 4K ambient picture-frame mode, wakes on remote or pointer input, a
 });
 
 it("shows 10-foot remote quick-intent pills and live background task status in Echo overlay", async () => {
+  registerTVVisibleThread("thread-live-1", "tv-test");
   taskProjection.mockReturnValue({
     projection: {
       tasks: [

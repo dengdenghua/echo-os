@@ -16,6 +16,7 @@ import {
   Play,
 } from "lucide-react";
 import { isRemoteBack } from "@/core/tv/navigation";
+import { useCrossScreenHandoffs } from "@/core/ambient";
 import { TVTileArt } from "./tile-art";
 import { timeLabel } from "./player";
 import { useTVVideoStills } from "./video-still";
@@ -345,6 +346,8 @@ export function TVHome({
   covered: boolean;
 }) {
   const storageKey = "echo.tv.grid." + actor;
+  const desktopToTvHandoffs = useCrossScreenHandoffs("desktop-to-tv", actor);
+  const topDesktopHandoff = desktopToTvHandoffs[0] ?? null;
   const [layout, setLayout] = useState(() =>
     readHomeLayout(
       storageKey,
@@ -883,9 +886,17 @@ export function TVHome({
             </button>
           )}
         </div>
-        <div className="tv-ambient-whisper" aria-hidden="true">
+        <div
+          className="tv-ambient-whisper"
+          data-handoff={topDesktopHandoff ? "true" : undefined}
+          aria-hidden="true"
+        >
           <span className="tv-ambient-dot" />
-          <span>移动指针或按方向键唤出导览 · 按确认键呼出 Echo</span>
+          <span>
+            {topDesktopHandoff
+              ? `桌面投送了「${topDesktopHandoff.title}」· 按确认键呼出 Echo 接力`
+              : "移动指针或按方向键唤出导览 · 按确认键呼出 Echo"}
+          </span>
         </div>
         <div
           ref={launcher}

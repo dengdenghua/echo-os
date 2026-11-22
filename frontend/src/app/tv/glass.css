@@ -428,6 +428,186 @@
   padding-inline: 1.35em;
   font-size: 0.78em;
 }
+.tv-ambient-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 0.45em;
+}
+.echo-tv .tv-privacy-shield-pill {
+  min-height: 2.15em;
+  max-width: 100%;
+  padding: 0.34em 0.88em;
+  border-radius: 999px;
+  border: 1px solid rgba(145, 232, 190, 0.34);
+  background: linear-gradient(
+    135deg,
+    rgba(26, 72, 60, 0.46),
+    rgba(14, 38, 36, 0.38)
+  );
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  font-size: 0.68em;
+  font-weight: 560;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.echo-tv .tv-privacy-shield-pill[data-active="false"] {
+  border-color: rgba(250, 204, 108, 0.42);
+  background: linear-gradient(
+    135deg,
+    rgba(92, 66, 22, 0.46),
+    rgba(46, 34, 14, 0.38)
+  );
+}
+.tv-privacy-empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75em;
+  padding: 0.78em 1em;
+  border-radius: 16px;
+  border: 1px solid rgba(145, 232, 190, 0.28);
+  background: rgba(14, 32, 34, 0.42);
+}
+.tv-privacy-empty p {
+  margin: 0;
+  font-size: 0.74em;
+  color: rgba(235, 244, 255, 0.86);
+}
+.echo-tv .tv-privacy-empty button {
+  min-height: 2.3em;
+  padding: 0.38em 0.9em;
+  border-radius: 999px;
+  font-size: 0.7em;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.12);
+}
+.tv-handoff-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.7em;
+  padding: 0.62em 0.92em;
+  border-radius: 18px;
+  border: 1px solid rgba(125, 211, 252, 0.42);
+  background: linear-gradient(
+    135deg,
+    rgba(22, 66, 98, 0.52),
+    rgba(12, 34, 58, 0.44)
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 12px 28px rgba(0, 0, 0, 0.24);
+}
+.tv-handoff-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.14em;
+  min-width: 0;
+  flex: 1;
+}
+.tv-handoff-copy strong {
+  font-size: 0.78em;
+  font-weight: 620;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tv-handoff-copy small {
+  font-size: 0.66em;
+  color: rgba(226, 238, 255, 0.78);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tv-handoff-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  flex-shrink: 0;
+}
+.echo-tv .tv-handoff-actions button {
+  min-height: 2.25em;
+  padding: 0.34em 0.9em;
+  border-radius: 999px;
+  font-size: 0.7em;
+}
+.tv-family-memories {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45em;
+}
+.echo-tv .tv-family-memory-pill {
+  min-height: 2.2em;
+  max-width: 100%;
+  padding: 0.34em 0.82em;
+  border-radius: 999px;
+  border: 1px solid rgba(186, 230, 253, 0.28);
+  background: linear-gradient(
+    180deg,
+    rgba(186, 230, 253, 0.14),
+    rgba(125, 211, 252, 0.06)
+  );
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  font-size: 0.68em;
+  font-weight: 530;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.echo-tv .tv-voice-pill {
+  min-height: 2.25em;
+  padding: 0.32em 0.88em;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 0.72em;
+  font-weight: 560;
+}
+.echo-tv .tv-voice-pill[aria-pressed="true"] {
+  border-color: rgba(145, 232, 190, 0.56);
+  background: rgba(34, 102, 82, 0.52);
+}
+.tv-voice-status {
+  margin: 0.1em 0 0;
+  padding: 0.36em 0.78em;
+  border-radius: 12px;
+  background: rgba(12, 22, 36, 0.46);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 0.68em;
+  color: rgba(226, 238, 255, 0.88);
+}
+.tv-voice-status[data-tone="error"] {
+  border-color: rgba(255, 188, 180, 0.34);
+  color: #ffd4ce;
+}
+.tv-conversation .tv-thread-view .tv-panel-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5em;
+}
+.tv-conversation .tv-thread-view .tv-panel-header h2 {
+  flex: 1;
+  min-width: 5.5em;
+  margin: 0;
+}
+.tv-handoff-status {
+  margin: 0 0 0.75em;
+  padding: 0.42em 0.82em;
+  border-radius: 12px;
+  border: 1px solid rgba(145, 232, 190, 0.34);
+  background: rgba(22, 68, 56, 0.42);
+  font-size: 0.68em;
+  color: rgba(232, 252, 242, 0.94);
+}
 .tv-conversation .tv-thread-view,
 .tv-conversation .tv-history-list {
   max-width: 100%;

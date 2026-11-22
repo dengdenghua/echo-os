@@ -990,6 +990,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.55em;
+  max-width: min(88vw, 48em);
   padding: 0.38em 1.08em;
   border-radius: 999px;
   border: 1px solid rgb(255 255 255 / 0.24);
@@ -1013,8 +1014,19 @@
     opacity 460ms ease,
     transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-.tv-home[data-ambient="true"] .tv-ambient-whisper {
-  opacity: 0.78;
+.tv-ambient-whisper > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tv-ambient-whisper[data-handoff="true"] {
+  border-color: rgb(125 211 252 / 0.48);
+  background:
+    linear-gradient(180deg, rgb(125 211 252 / 0.22), rgb(56 189 248 / 0.06)),
+    rgb(10 22 38 / 0.58);
+}
+.tv-home[data-ambient="true"] .tv-ambient-whisper,
+.tv-home .tv-ambient-whisper[data-handoff="true"] {
+  opacity: 0.88;
   transform: translate3d(-50%, 0, 0);
 }
 .tv-ambient-dot {

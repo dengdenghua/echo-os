@@ -1,8 +1,20 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { startEchoTask, useEchoTaskProjection } from "@/appliance/task-space";
-import { tvRequest } from "@/core/tv/api";
+import {
+  cleanFactDisplayContent,
+  dismissCrossScreenHandoff,
+  isFamilySharedFact,
+  registerTVVisibleThread,
+  useCrossScreenHandoffs,
+  useTVVisibleThreads,
+  useVoiceDictation,
+} from "@/core/ambient";
+import { currentActorId } from "@/core/auth/api";
 import { getCoderModelProfile } from "@/core/coder/api";
+import { loadMemory } from "@/core/memory/api";
+import { memoryQueryKey } from "@/core/memory/hooks";
+import { tvRequest } from "@/core/tv/api";
 import { useAuth } from "@/providers/AuthProvider";
 import { useTVDialogFocus } from "./use-tv-focus";
 import { TVTextField } from "./text-field";
@@ -43,12 +55,37 @@ export function TVAgentPanel({
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const [thread, setThread] = useState<string | null>(initialThread),
-    [history, setHistory] = useState(false);
+    [history, setHistory] = useState(false),
+    [privacyShield, setPrivacyShield] = useState(true);
   useEffect(() => {
     if (initialThread) setThread(initialThread);
   }, [initialThread]);
   const { user } = useAuth();
-  const actor = user?.actor_id || user?.user_id || "local";
+  const actor = user?.actor_id || user?.user_id || currentActorId();
+  const tvVisibleThreads = useTVVisibleThreads(actor);
+  const desktopToTvHandoffs = useCrossScreenHandoffs("desktop-to-tv", actor);
+  const incomingHandoff = desktopToTvHandoffs[0] ?? null;
+  const memoryQuery = useQuery({
+    queryKey: memoryQueryKey(actor),
+    queryFn: () => loadMemory(),
+    retry: false,
+  });
+  const familyFacts = (memoryQuery.data?.facts ?? [])
+    .filter(
+      (fact) =>
+        isFamilySharedFact(fact) &&
+        cleanFactDisplayContent(fact.content).length > 0,
+    )
+    .slice(0, 3);
+  const voice = useVoiceDictation({
+    onTranscript: (finalText) => {
+      focusSubmitNext.current = true;
+      setPrompt((prev) => {
+        const base = prev.trim();
+        return base ? `${base} ${finalText}` : finalText;
+      });
+    },
+  });
   const readiness = useQuery({
     queryKey: ["tv-agent-readiness", actor],
     queryFn: ({ signal }) => getCoderModelProfile(signal),
@@ -86,17 +123,28 @@ export function TVAgentPanel({
       ? readiness.data?.execution_available === true
       : buddy.data?.available === true;
   const tasks = projection.projection?.tasks ?? [];
-  const approvalTasks = tasks.filter(
-    (t) =>
-      (t.status === "waiting_approval" ||
-        t.displayStatus === "waiting_approval") &&
-      t.threadId,
+  const allThreadedTasks = tasks.filter((t) => Boolean(t.threadId));
+  const tvVisibleTasks = allThreadedTasks.filter((t) =>
+    Boolean(
+      t.threadId &&
+      (t.threadId === initialThread || tvVisibleThreads.has(t.threadId)),
+    ),
   );
-  const activeTasks = tasks.filter(
+  const visibleTasks = privacyShield ? tvVisibleTasks : allThreadedTasks;
+  const hiddenPrivateCount = Math.max(
+    0,
+    allThreadedTasks.length - tvVisibleTasks.length,
+  );
+  const privacyShieldLabel = privacyShield
+    ? `隐私护盾 · 已保护${hiddenPrivateCount > 0 ? `（已隐藏 ${hiddenPrivateCount} 条桌面私密记录）` : ""}`
+    : "隐私护盾 · 已临时展开全部记录";
+  const approvalTasks = visibleTasks.filter(
     (t) =>
-      ACTIVE_TASK_STATUS_SET.has(t.status) &&
-      !t.leaseHealth?.recoveryNeeded &&
-      t.threadId,
+      t.status === "waiting_approval" || t.displayStatus === "waiting_approval",
+  );
+  const activeTasks = visibleTasks.filter(
+    (t) =>
+      ACTIVE_TASK_STATUS_SET.has(t.status) && !t.leaseHealth?.recoveryNeeded,
   );
   const bannerTask = approvalTasks[0] ?? activeTasks[0];
   useTVDialogFocus(root);
@@ -128,6 +176,7 @@ export function TVAgentPanel({
           ? `codebuddy/${model}`
           : undefined,
       );
+      registerTVVisibleThread(result.thread_id, actor);
       if (alive.current) {
         setThread(result.thread_id);
         onThreadChange(result.thread_id);
@@ -174,6 +223,19 @@ export function TVAgentPanel({
                 新对话
               </button>
             </header>
+            <div className="tv-ambient-toolbar">
+              <button
+                type="button"
+                data-tv-focus
+                data-testid="tv-privacy-shield"
+                className="tv-privacy-shield-pill"
+                data-active={privacyShield ? "true" : "false"}
+                aria-pressed={privacyShield}
+                onClick={() => setPrivacyShield((v) => !v)}
+              >
+                {privacyShieldLabel}
+              </button>
+            </div>
             {projection.error && (
               <p role="alert">
                 {projection.error}
@@ -183,25 +245,39 @@ export function TVAgentPanel({
               </p>
             )}
             <div className="tv-history-list">
-              {projection.projection?.tasks
-                .filter((t) => t.threadId)
-                .map((t) => (
-                  <button
-                    data-tv-focus
-                    key={t.id}
-                    onClick={() => {
-                      setThread(t.threadId);
-                      onThreadChange(t.threadId);
-                      setHistory(false);
-                    }}
-                  >
-                    <strong>{t.title}</strong>
-                    <small>{tvStatus(t.displayStatus || t.status)}</small>
-                  </button>
-                ))}
-              {!projection.loading && !projection.projection?.tasks.length && (
-                <p>还没有对话记录</p>
-              )}
+              {visibleTasks.map((t) => (
+                <button
+                  data-tv-focus
+                  key={t.id}
+                  onClick={() => {
+                    setThread(t.threadId);
+                    onThreadChange(t.threadId);
+                    setHistory(false);
+                  }}
+                >
+                  <strong>{t.title}</strong>
+                  <small>{tvStatus(t.displayStatus || t.status)}</small>
+                </button>
+              ))}
+              {!projection.loading &&
+                visibleTasks.length === 0 &&
+                hiddenPrivateCount > 0 && (
+                  <div className="tv-privacy-empty">
+                    <p>
+                      {`已为你隐藏 ${hiddenPrivateCount} 条个人桌面记录，避免在客厅大屏泄露隐私`}
+                    </p>
+                    <button
+                      type="button"
+                      data-tv-focus
+                      onClick={() => setPrivacyShield(false)}
+                    >
+                      临时查看全部记录
+                    </button>
+                  </div>
+                )}
+              {!projection.loading &&
+                visibleTasks.length === 0 &&
+                hiddenPrivateCount === 0 && <p>还没有对话记录</p>}
             </div>
           </div>
         )}
@@ -213,6 +289,7 @@ export function TVAgentPanel({
             <TVThread
               key={thread}
               threadId={thread}
+              actor={actor}
               engine={engine}
               model={
                 engine === "codebuddy" && model !== "auto"
@@ -247,6 +324,70 @@ export function TVAgentPanel({
                   对话记录
                 </button>
               </header>
+              {!history && (
+                <div className="tv-ambient-toolbar">
+                  <button
+                    type="button"
+                    data-tv-focus
+                    data-testid="tv-privacy-shield"
+                    className="tv-privacy-shield-pill"
+                    data-active={privacyShield ? "true" : "false"}
+                    aria-pressed={privacyShield}
+                    onClick={() => setPrivacyShield((v) => !v)}
+                  >
+                    {privacyShieldLabel}
+                  </button>
+                </div>
+              )}
+              {!history && incomingHandoff && (
+                <section
+                  className="tv-handoff-banner"
+                  data-testid="tv-desktop-handoff-banner"
+                  aria-label="跨端接力提醒"
+                >
+                  <div className="tv-handoff-copy">
+                    <strong>{`来自桌面的接力：${incomingHandoff.title}`}</strong>
+                    {incomingHandoff.summary && (
+                      <small>{incomingHandoff.summary}</small>
+                    )}
+                  </div>
+                  <div className="tv-handoff-actions">
+                    <button
+                      type="button"
+                      data-tv-focus
+                      className="tv-primary"
+                      onClick={() => {
+                        const targetThread =
+                          incomingHandoff.threadId?.trim() || null;
+                        const nextPrompt =
+                          incomingHandoff.prompt?.trim() ||
+                          incomingHandoff.summary?.trim() ||
+                          incomingHandoff.title;
+                        dismissCrossScreenHandoff(incomingHandoff.id, actor);
+                        if (targetThread) {
+                          registerTVVisibleThread(targetThread, actor);
+                          setThread(targetThread);
+                          onThreadChange(targetThread);
+                        } else if (nextPrompt) {
+                          focusSubmitNext.current = true;
+                          setPrompt(nextPrompt);
+                        }
+                      }}
+                    >
+                      打开接力对话
+                    </button>
+                    <button
+                      type="button"
+                      data-tv-focus
+                      onClick={() =>
+                        dismissCrossScreenHandoff(incomingHandoff.id, actor)
+                      }
+                    >
+                      忽略
+                    </button>
+                  </div>
+                </section>
+              )}
               {bannerTask && (
                 <button
                   type="button"
@@ -315,6 +456,36 @@ export function TVAgentPanel({
                   </button>
                 ))}
               </div>
+              {!history && familyFacts.length > 0 && (
+                <div
+                  className="tv-family-memories"
+                  data-testid="tv-family-memories"
+                  role="group"
+                  aria-label="家庭共享记忆"
+                >
+                  {familyFacts.map((fact) => {
+                    const cleanText = cleanFactDisplayContent(fact.content);
+                    return (
+                      <button
+                        key={fact.id}
+                        type="button"
+                        data-tv-focus
+                        className="tv-family-memory-pill"
+                        onClick={() => {
+                          focusSubmitNext.current = true;
+                          setPrompt((prev) =>
+                            prev.trim()
+                              ? `${prev.trim()}（家庭偏好：${cleanText}）`
+                              : `参考家庭偏好「${cleanText}」：`,
+                          );
+                        }}
+                      >
+                        {`家庭偏好：${cleanText}`}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
               <TVTextField
                 label="给 Agent 的任务"
                 multiline
@@ -355,6 +526,18 @@ export function TVAgentPanel({
                       ))}
                     </select>
                   ) : null}
+                  <button
+                    type="button"
+                    data-tv-focus
+                    data-testid="tv-voice-button"
+                    className="tv-voice-pill"
+                    aria-pressed={voice.listening}
+                    onClick={() => {
+                      voice.toggle();
+                    }}
+                  >
+                    {voice.listening ? "停止聆听" : "语音输入"}
+                  </button>
                 </div>
                 <button
                   ref={submitButton}
@@ -366,6 +549,18 @@ export function TVAgentPanel({
                   {busy ? "正在提交…" : "发送任务"}
                 </button>
               </div>
+              {(voice.interimTranscript || voice.error) && (
+                <p
+                  role="status"
+                  aria-live="polite"
+                  className="tv-voice-status"
+                  data-tone={voice.error ? "error" : "listening"}
+                >
+                  {voice.interimTranscript
+                    ? `正在聆听：${voice.interimTranscript}`
+                    : voice.error}
+                </p>
+              )}
               {error && (
                 <p role="alert" className="tv-error">
                   {error}
