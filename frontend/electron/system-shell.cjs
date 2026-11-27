@@ -305,11 +305,13 @@ async function launchApplicationById(appId, options = {}) {
 }
 
 /** 注册 IPC:渲染进程经 window.echo.apps.* 调用。 */
-function registerSystemShellIpc(ipcMain) {
-  ipcMain.handle("apps:list", async () => listApplications());
-  ipcMain.handle("apps:launch", async (_e, appId) =>
-    launchApplicationById(appId),
-  );
+function registerSystemShellIpc(ipcMain, options = {}) {
+  const register = options.handle
+    ? (channel, fn) => options.handle(channel, fn)
+    : (channel, fn) =>
+        ipcMain.handle(channel, (_event, ...args) => fn(...args));
+  register("apps:list", async () => listApplications());
+  register("apps:launch", async (appId) => launchApplicationById(appId));
 }
 
 module.exports = {

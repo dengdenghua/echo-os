@@ -19,7 +19,7 @@ class NativeTaskAuthenticator(ApplianceAuthenticator):
         return super().required or bool(getattr(self._context, "require_auth", False))
 
     def actor(self, request: Request) -> str | None:
-        from runtime.safety.auth.principal import resolve_principal
+        from appliance.agent_api.auth import resolve_principal
 
         if not self.required and not request_token(request):
             return DEVELOPMENT_ACTOR

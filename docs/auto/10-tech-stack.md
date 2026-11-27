@@ -11,9 +11,9 @@
 - `httpx>=0.27`
 - `idna>=3.15`
 - `pillow-heif>=1.7.0,<2.0`
-- `pillow>=12.3.0`
+- `pillow>=13.0.0`
 - `pydantic>=2.12.0`
-- `pypdf>=6.19.0`
+- `pypdf>=6.21.4`
 - `python-multipart>=0.0.31`
 - `pyyaml>=6.0`
 - `starlette>=1.3.1`

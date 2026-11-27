@@ -42,6 +42,8 @@ def test_agent_private_module_literals_are_confined_to_boundary() -> None:
                 isinstance(node, ast.Constant)
                 and isinstance(node.value, str)
                 and node.value.startswith("runtime.")
+                # node_runtime.py stores its Node runtime state pointer in a file named "runtime.json".
+                and node.value != "runtime.json"
             ):
                 violations.append(f"{path}:{node.lineno}:{node.value}")
 
@@ -132,6 +134,7 @@ def test_auth_contract_covers_session_cleanup_symbol(monkeypatch) -> None:
             return SimpleNamespace(
                 SESSION_COOKIE_NAME=module.SESSION_COOKIE_NAME,
                 LEGACY_SESSION_COOKIE_NAME=module.LEGACY_SESSION_COOKIE_NAME,
+                resolve_principal=module.resolve_principal,
             )
         return module
 

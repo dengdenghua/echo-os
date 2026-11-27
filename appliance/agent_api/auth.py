@@ -10,6 +10,7 @@ from runtime.safety.auth.principal import (
     LEGACY_SESSION_COOKIE_NAME,
     SESSION_COOKIE_NAME,
     clear_session_cookie,
+    resolve_principal,
 )
 
 from .passwords import hash_password, verify_password
@@ -76,6 +77,7 @@ __all__ = [
     "create_local_auth_router",
     "hash_password",
     "provision_owner_identity",
+    "resolve_principal",
     "verify_jwt_hs256",
     "verify_password",
 ]

@@ -97,6 +97,7 @@ def test_release_spec_keeps_worker_and_extractor_in_frozen_bundle(monkeypatch, p
     hooks = ModuleType("PyInstaller.utils.hooks")
     hooks.collect_submodules = lambda _name: []
     hooks.collect_data_files = lambda *_args, **_kwargs: []
+    hooks.collect_dynamic_libs = lambda *_args, **_kwargs: []
     monkeypatch.setitem(sys.modules, hooks.__name__, hooks)
     captured = {}
 

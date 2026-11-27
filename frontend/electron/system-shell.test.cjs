@@ -15,6 +15,7 @@ const {
   isValidApplicationId,
   listApplicationRecords,
   launchApplicationById,
+  registerSystemShellIpc,
   runLauncher,
 } = require("./system-shell.cjs");
 
@@ -264,6 +265,32 @@ test("启动器超时与非零退出都是有界失败", async () => {
     error: "application launch failed",
   });
   fs.rmSync(desktopRoot, { recursive: true, force: true });
+});
+
+test("registerSystemShellIpc delegates through trusted handle wrapper when provided", async () => {
+  const registered = new Map();
+  const handle = (channel, fn) => {
+    registered.set(channel, async (trusted) => {
+      if (!trusted) {
+        throw new Error(`[echo] IPC ${channel} rejected: untrusted sender`);
+      }
+      return fn();
+    });
+  };
+  registerSystemShellIpc(
+    {
+      handle() {
+        throw new Error("should not call raw ipcMain.handle");
+      },
+    },
+    { handle },
+  );
+  assert.ok(registered.has("apps:list"));
+  assert.ok(registered.has("apps:launch"));
+  await assert.rejects(
+    () => registered.get("apps:list")(false),
+    /untrusted sender/,
+  );
 });
 
 async function main() {

@@ -123,6 +123,7 @@ TESTS = (
     "tests/appliance/test_storage_recovery_lab.py",
     "tests/appliance/test_storage_provisioning_lab.py",
     "tests/appliance/test_tls_delivery.py",
+    "tests/appliance/test_tv_lite_phase2.py",
     "tests/appliance/test_upgrade_orchestration.py",
     "tests/appliance/test_upgrade_transaction.py",
     "tests/appliance/test_ups_shutdown_guard.py",
@@ -157,6 +158,7 @@ EMBEDDED_RUNTIME_TESTS = (
     "tests/appliance/test_device_link.py",
     "tests/appliance/test_device_link_gateway.py",
     "tests/appliance/test_phone_mirror_bridge.py",
+    "tests/appliance/test_remote_desktop.py",
     "tests/appliance/test_entrypoint.py",
     "tests/appliance/test_document_worker_packaging.py",
     "tests/appliance/test_extension.py",
@@ -182,6 +184,7 @@ EMBEDDED_RUNTIME_TESTS = (
     "tests/appliance/test_lan_discovery_functional_lab.py",
     "tests/appliance/test_local_services.py",
     "tests/appliance/test_native_agent.py",
+    "tests/appliance/test_native_task_auth.py",
     "tests/appliance/test_pm_skills.py",
     "tests/appliance/test_photos.py",
     "tests/appliance/test_photo_readiness.py",
@@ -200,6 +203,7 @@ EMBEDDED_RUNTIME_TESTS = (
     "tests/appliance/test_owner_setup.py",
     "tests/appliance/test_sync.py",
     "tests/appliance/test_totp.py",
+    "tests/appliance/test_tv_lite_profile.py",
     "tests/appliance/test_windows_state.py",
 )
 

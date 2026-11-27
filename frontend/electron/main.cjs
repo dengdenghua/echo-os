@@ -868,10 +868,11 @@ function registerIpc() {
   // 目标 C:窗口管理器是真实窗口状态源；IPC 本身与 KWin/EWMH provider 解耦。
   nativeWindows.registerNativeWindowsIpc(ipcMain, {
     nativeShell: NATIVE_SHELL,
+    handle,
   });
 
   // 原生 shell:本地已装应用 枚举/启动(window.echo.apps.*)
-  systemShell.registerSystemShellIpc(ipcMain);
+  systemShell.registerSystemShellIpc(ipcMain, { handle });
 
   // dialog
   handle("dialog:open", (options) =>
@@ -1651,7 +1652,28 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.on("web-contents-created", (_event, contents) => {
-    if (contents.getType() !== "webview") return;
+    if (contents.getType() !== "webview") {
+      contents.on("will-attach-webview", (event, webPreferences, params) => {
+        delete webPreferences.preload;
+        delete webPreferences.preloadURL;
+        webPreferences.nodeIntegration = false;
+        webPreferences.contextIsolation = true;
+        webPreferences.sandbox = true;
+        webPreferences.webSecurity = true;
+
+        const rawSrc = typeof params?.src === "string" ? params.src.trim() : "";
+        if (!rawSrc || rawSrc === "about:blank") return;
+        try {
+          const parsed = new URL(rawSrc);
+          if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+            event.preventDefault();
+          }
+        } catch {
+          event.preventDefault();
+        }
+      });
+      return;
+    }
     contents.setWindowOpenHandler(({ url }) => {
       mainWindow?.webContents.send("browser:open-tab", url);
       return { action: "deny" };

@@ -46,6 +46,7 @@ _DOMAINS: dict[str, tuple[_Symbol, ...]] = {
             "LEGACY_SESSION_COOKIE_NAME",
         ),
         _Symbol("session_cookie_clear", "runtime.safety.auth.principal", "clear_session_cookie"),
+        _Symbol("principal_resolve", "runtime.safety.auth.principal", "resolve_principal"),
         _Symbol("websocket_token", "runtime.safety.auth.websocket", "websocket_bearer_token"),
         _Symbol("current_session", "runtime.platform.process.session", "current_session"),
         _Symbol(

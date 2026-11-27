@@ -496,12 +496,16 @@ async function runNativeWindowAction(action, windowId, options = {}) {
 
 function registerNativeWindowsIpc(ipcMain, options = {}) {
   const runtime = () => ({ ...options, nativeShell: options.nativeShell });
-  ipcMain.handle("windows:getCapabilities", async () =>
+  const register = options.handle
+    ? (channel, fn) => options.handle(channel, fn)
+    : (channel, fn) =>
+        ipcMain.handle(channel, (_event, ...args) => fn(...args));
+  register("windows:getCapabilities", async () =>
     getNativeWindowCapabilities(runtime()),
   );
-  ipcMain.handle("windows:list", async () => listNativeWindows(runtime()));
+  register("windows:list", async () => listNativeWindows(runtime()));
   for (const action of ["focus", "minimize", "close"]) {
-    ipcMain.handle(`windows:${action}`, async (_event, windowId) =>
+    register(`windows:${action}`, async (windowId) =>
       runNativeWindowAction(action, windowId, runtime()),
     );
   }
